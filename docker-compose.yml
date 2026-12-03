@@ -16,5 +16,21 @@ services:
       - data:/data
     restart: unless-stopped
 
+  web:
+    # Export statique Expo (web.output: 'single') servi par static-web-server.
+    build:
+      context: ./mobile
+      args:
+        EXPO_PUBLIC_ENV_NAME: ${EXPO_PUBLIC_ENV_NAME:-development}
+        # Adresse appelée par le navigateur : localhost côté hôte, pas "api".
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:8080}
+    image: surf-web:latest
+    ports:
+      # 8081 = origine autorisée par défaut dans CORS_ORIGINS du service api.
+      - "8081:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   data:

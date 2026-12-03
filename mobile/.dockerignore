@@ -1,0 +1,21 @@
+# Dépendances et artefacts de build (réinstallés/regénérés dans l'image).
+node_modules
+.expo
+dist
+web-build
+*.tsbuildinfo
+
+# Dossiers natifs générés (Continuous Native Generation).
+ios
+android
+
+# Secrets locaux : le build ne doit dépendre que des build args.
+.env
+.env.*
+
+# Outillage local et documentation.
+.git
+.gitignore
+.vscode
+.claude
+*.md
