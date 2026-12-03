@@ -36,7 +36,7 @@ pub fn list(c: &Connection, req: &Req) -> Res {
     let origin = lat.zip(lon);
     let limit = req.q::<usize>("limit")?.unwrap_or(50).clamp(1, 100);
 
-    let mut stmt = c.prepare_cached("SELECT id, name, region, country, lat, lon FROM spots")?;
+    let mut stmt = c.prepare_cached("SELECT id, name, region, country, lat, lon, osm_ref FROM spots")?;
     let rows = stmt.query_map([], |r| {
         Ok(Spot {
             id: r.get(0)?,
@@ -45,6 +45,7 @@ pub fn list(c: &Connection, req: &Req) -> Res {
             country: r.get(3)?,
             lat: r.get(4)?,
             lon: r.get(5)?,
+            osm_ref: r.get(6)?,
         })
     })?;
 
@@ -71,6 +72,7 @@ pub fn list(c: &Connection, req: &Req) -> Res {
         .map(|(dist, s)| {
             let mut v = json!({
                 "id": s.id, "name": s.name, "region": s.region, "country": s.country, "lat": s.lat, "lon": s.lon,
+                "osm_ref": s.osm_ref,
             });
             if let Some(d) = dist {
                 v["distance_km"] = json!((d * 10.0).round() / 10.0);
@@ -134,6 +136,7 @@ struct Spot {
     country: String,
     lat: f64,
     lon: f64,
+    osm_ref: Option<String>,
 }
 
 fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {

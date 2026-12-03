@@ -153,7 +153,7 @@ export function toConditions(w: Weather): Partial<Conditions> {
 }
 
 export const SKY_IMAGES: Record<Sky, number> = {
-  soleil: require('@/assets/images/sky-soleil.svg'),
-  nuageux: require('@/assets/images/sky-nuageux.svg'),
-  'gros-temps': require('@/assets/images/sky-gros-temps.svg'),
+  soleil: require('@/assets/images/sky-soleil.jpg'),
+  nuageux: require('@/assets/images/sky-nuageux.jpg'),
+  'gros-temps': require('@/assets/images/sky-gros-temps.jpg'),
 };

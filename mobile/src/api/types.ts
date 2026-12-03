@@ -12,6 +12,8 @@ export type Spot = {
   country: string;
   lat: number;
   lon: number;
+  /** Spot issu d’OpenStreetMap ("way/123") : afficher l’attribution ODbL. */
+  osm_ref: string | null;
   distance_km?: number;
 };
 

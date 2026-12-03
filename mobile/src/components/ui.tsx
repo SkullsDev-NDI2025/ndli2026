@@ -140,7 +140,7 @@ export function Choice({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.choice, selected ? [styles.choiceOn, shadowCard] : styles.choiceOff, pressed && styles.pressed, style]}>
-      {selected && <Image source={require('@/assets/images/lit.svg')} style={StyleSheet.absoluteFill} contentFit="cover" />}
+      {selected && <Image source={require('@/assets/images/lit.png')} style={StyleSheet.absoluteFill} contentFit="cover" />}
       {children ?? (
         <Text style={[styles.choiceText, selected && styles.choiceTextOn, textStyle]}>{label}</Text>
       )}
@@ -230,6 +230,11 @@ export function Loading() {
 /** Mention de licence obligatoire (CC BY 4.0) sous toute donnée météo. */
 export function MeteoCredit() {
   return <T v="caption" style={{ fontSize: 11 }}>Données météo : Open-Meteo.com (CC BY 4.0)</T>;
+}
+
+/** Mention de licence obligatoire (ODbL) pour les spots issus d’OpenStreetMap. */
+export function OsmCredit() {
+  return <T v="caption" style={{ fontSize: 11 }}>Spots : © les contributeurs OpenStreetMap (ODbL)</T>;
 }
 
 const styles = StyleSheet.create({

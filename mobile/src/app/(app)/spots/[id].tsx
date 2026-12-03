@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/api/client';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { Button, Card, ErrorText, IconButton, Loading, T } from '@/components/ui';
+import { Button, Card, ErrorText, IconButton, Loading, OsmCredit, T } from '@/components/ui';
 import { useWeather, WeatherCard } from '@/components/weather-card';
 import { clock, CROWD_LABEL, decimal } from '@/lib/format';
 import { useQuery } from '@/lib/use-query';
@@ -50,6 +50,7 @@ export default function SpotScreen() {
       <View style={{ gap: 2, paddingHorizontal: 4 }}>
         <T v="title">{spot.name}</T>
         {spot.region && <T v="small">{spot.region}</T>}
+        {spot.osm_ref && <OsmCredit />}
       </View>
 
       <WeatherCard spot={spot} link={false} />

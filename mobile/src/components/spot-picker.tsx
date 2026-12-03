@@ -11,7 +11,7 @@ import type { Spot } from '@/api/types';
 import { colors, fonts, radius } from '@/theme';
 
 import { Icon } from './icon';
-import { Button, ErrorText, T } from './ui';
+import { Button, ErrorText, OsmCredit, T } from './ui';
 
 type Coords = { lat: number; lon: number };
 
@@ -124,16 +124,19 @@ export function SpotPicker({ onPick, selectedId }: { onPick: (spot: Spot) => voi
           </Pressable>
         )}
         ListFooterComponent={
-          q.trim().length > 1 ? (
-            <View style={styles.footer}>
-              <T v="small">Ton spot n’est pas dans la liste ?</T>
-              {here ? (
-                <Button kind="ghost" label={`Ajouter « ${q.trim()} » à ma position`} loading={adding} onPress={addHere} />
-              ) : (
-                <T v="small">Active « Autour de moi » sur place pour l’ajouter à ta position.</T>
-              )}
-            </View>
-          ) : undefined
+          <View style={styles.footer}>
+            {q.trim().length > 1 && (
+              <>
+                <T v="small">Ton spot n’est pas dans la liste ?</T>
+                {here ? (
+                  <Button kind="ghost" label={`Ajouter « ${q.trim()} » à ma position`} loading={adding} onPress={addHere} />
+                ) : (
+                  <T v="small">Active « Autour de moi » sur place pour l’ajouter à ta position.</T>
+                )}
+              </>
+            )}
+            {spots.some((s) => s.osm_ref) && <OsmCredit />}
+          </View>
         }
       />
     </View>

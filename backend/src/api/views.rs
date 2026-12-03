@@ -37,7 +37,7 @@ pub fn are_friends(c: &Connection, a: i64, b: i64) -> Result<bool> {
 }
 
 pub fn spot(c: &Connection, id: i64) -> Result<Option<Value>> {
-    c.prepare_cached("SELECT name, region, country, lat, lon FROM spots WHERE id = ?1")?
+    c.prepare_cached("SELECT name, region, country, lat, lon, osm_ref FROM spots WHERE id = ?1")?
         .query_row([id], |r| {
             Ok(json!({
                 "id": id,
@@ -46,6 +46,8 @@ pub fn spot(c: &Connection, id: i64) -> Result<Option<Value>> {
                 "country": r.get::<_, String>(2)?,
                 "lat": r.get::<_, f64>(3)?,
                 "lon": r.get::<_, f64>(4)?,
+                // Spot issu d'OpenStreetMap ("way/123") : attribution ODbL à afficher.
+                "osm_ref": r.get::<_, Option<String>>(5)?,
             }))
         })
         .optional()

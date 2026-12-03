@@ -163,9 +163,12 @@ Profil public d'un autre utilisateur.
   "region": "Hossegor, Landes",
   "country": "FR",
   "lat": 43.672,
-  "lon": -1.444
+  "lon": -1.444,
+  "osm_ref": null
 }
 ```
+
+`osm_ref` vaut par exemple `"way/98874326"` pour un spot importé d’OpenStreetMap (migration `003`), et `null` pour les autres. Pour ces spots, la licence ODbL impose d’afficher « © les contributeurs OpenStreetMap ». L’objet OSM correspondant se trouve à `https://www.openstreetmap.org/<osm_ref>`.
 
 `region` peut valoir `null`. `country` est un code ISO 3166-1 alpha-2. Les ids changent d'une installation à l'autre : ne jamais les coder en dur.
 
