@@ -17,21 +17,39 @@ docker compose down -v           # remet la base à zéro
 ```
 
 - Sur un **téléphone physique**, `localhost` ne marche pas. Il faut l'IP du Mac sur le réseau local (ex. `http://192.168.1.20:8080`), à passer à l'app via `EXPO_PUBLIC_API_URL`.
-- Le CORS est ouvert (`*`), l'app Expo web peut donc appeler l'API depuis un autre port.
-- Variables d'environnement du conteneur : `DATABASE_PATH` (défaut `/data/surf.db`), `PORT` (défaut `8080`), `WORKERS` (défaut `4`).
+- CORS : seules les origines listées dans `CORS_ORIGINS` peuvent appeler l'API depuis un navigateur. En dev, c'est l'app Expo web sur `http://localhost:8081`.
+- Variables d'environnement du conteneur :
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DATABASE_PATH` | `/data/surf.db` | fichier SQLite |
+| `PORT` | `8080` | port HTTP |
+| `WORKERS` | `4` | threads de traitement |
+| `CORS_ORIGINS` | `http://localhost:8081` | origines web autorisées, séparées par des virgules |
+| `COOKIE_SECURE` | `true` | attribut `Secure` du cookie de session. `docker-compose.yml` le passe à `false`, car le dev se fait en `http://`. Le laisser à `true` en production, derrière HTTPS. |
 - La base SQLite est stockée dans le volume `data`. Les migrations (`backend/migrations/`) s'appliquent au démarrage.
 
 ## Conventions
 
 ### Authentification
 
-Toutes les routes sauf `/health`, `/auth/register` et `/auth/login` exigent un jeton :
+Toutes les routes sauf `/health`, `/auth/register` et `/auth/login` exigent une session, valable 30 jours. Elle se transmet de deux façons selon le client.
+
+**Mobile (iOS, Android) : jeton Bearer.** Le jeton est renvoyé dans le corps à l'inscription et à la connexion. L'app le garde dans SecureStore et l'envoie à chaque appel :
 
 ```
 Authorization: Bearer <token>
 ```
 
-Le jeton est renvoyé à l'inscription et à la connexion. Il est valable 30 jours. Un jeton absent, invalide ou expiré renvoie `401`.
+**Web : cookie HttpOnly.** Le jeton n'est jamais exposé au JavaScript, donc une faille XSS ne permet pas de le voler.
+
+- Envoyer `X-Auth-Mode: cookie` sur `/auth/register` et `/auth/login`. L'API pose alors le cookie `surf_session` (`HttpOnly; SameSite=Lax; Path=/`, plus `Secure` en production) et répond `{ "user": Me }`, **sans** `token`.
+- Faire tous les appels avec `credentials: 'include'`.
+- **Anti-CSRF :** quand la session vient du cookie, les requêtes `POST`, `PATCH` et `DELETE` doivent porter l'en-tête `X-Requested-With` (n'importe quelle valeur), sinon `403`. Un site tiers ne peut pas ajouter cet en-tête sans passer le contrôle CORS, qui ne laisse passer que `CORS_ORIGINS`.
+- `POST /auth/logout` efface le cookie.
+- En production, servir l'app web sur le **même site** que l'API (ex. `app.exemple.fr` et `api.exemple.fr`), sinon `SameSite=Lax` empêchera l'envoi du cookie.
+
+Si les deux sont présents, le header `Authorization` l'emporte sur le cookie. Une session absente, invalide ou expirée renvoie `401`.
 
 ### Requêtes
 
@@ -321,7 +339,7 @@ L'app récupère la météo elle-même sur Open-Meteo et envoie un relevé au mo
 | `display_name`   | obligatoire, 1 à 50 caractères                                                                                                                                                  |
 | `health_consent` | facultatif, défaut `false`. Consentement explicite au traitement des données de santé (RGPD art. 9), à recueillir pendant l'onboarding. Sans lui, le suivi santé est désactivé. |
 
-`201` renvoie `{ "token": "…", "user": Me }`. `409` si l'e-mail est déjà inscrit.
+`201` renvoie `{ "token": "…", "user": Me }`, ou `{ "user": Me }` avec le cookie `surf_session` en mode web (`X-Auth-Mode: cookie`). `409` si l'e-mail est déjà inscrit.
 
 #### `POST /auth/login`
 
@@ -329,11 +347,11 @@ L'app récupère la météo elle-même sur Open-Meteo et envoie un relevé au mo
 { "email": "lea@ex.com", "password": "password1" }
 ```
 
-`200` renvoie `{ "token": "…", "user": Me }`. `401` si les identifiants sont incorrects ; le message ne dit pas si c'est l'e-mail ou le mot de passe.
+`200` renvoie `{ "token": "…", "user": Me }`, ou `{ "user": Me }` avec le cookie en mode web. `401` si les identifiants sont incorrects ; le message ne dit pas si c'est l'e-mail ou le mot de passe.
 
 #### `POST /auth/logout`
 
-Révoque le jeton utilisé. `204`.
+Révoque le jeton utilisé et, en mode web, efface le cookie. `204`.
 
 ### Profil (`/me`)
 

@@ -1,5 +1,9 @@
 //! Inscription, connexion, jetons d'accès.
 //! Mots de passe : bcrypt. Jetons : 32 octets aléatoires, stockés hachés (SHA-256).
+//!
+//! Deux transports pour le même jeton :
+//! - mobile : renvoyé dans le corps, puis envoyé en `Authorization: Bearer` ;
+//! - web (`X-Auth-Mode: cookie`) : posé dans un cookie HttpOnly, jamais exposé au JavaScript.
 
 use std::sync::OnceLock;
 
@@ -11,10 +15,11 @@ use sha2::{Digest, Sha256};
 use super::{validate, views};
 use crate::{
     db::{self, NOW},
-    http::{created, no_content, ok, ApiError, Req, Res},
+    http::{config, no_content, reply, ApiError, Req, Res, SESSION_COOKIE},
 };
 
 const BCRYPT_COST: u32 = 10;
+const SESSION_DAYS: u32 = 30;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,9 +57,11 @@ pub fn register(c: &mut Connection, req: &Req) -> Res {
         e if e.status == 409 => ApiError::new(409, "email already registered"),
         e => e,
     })?;
-    let session = issue_token(&tx, tx.last_insert_rowid())?;
+    let uid = tx.last_insert_rowid();
+    let token = issue_token(&tx, uid)?;
+    let user = views::me(&tx, uid)?;
     tx.commit()?;
-    created(session)
+    session_reply(201, req, &token, user)
 }
 
 pub fn login(c: &mut Connection, req: &Req) -> Res {
@@ -76,9 +83,10 @@ pub fn login(c: &mut Connection, req: &Req) -> Res {
         Some((uid, _)) if valid => {
             let tx = db::write_tx(c)?;
             tx.execute(&format!("DELETE FROM auth_tokens WHERE expires_at < {NOW}"), [])?;
-            let session = issue_token(&tx, uid)?;
+            let token = issue_token(&tx, uid)?;
+            let user = views::me(&tx, uid)?;
             tx.commit()?;
-            ok(session)
+            session_reply(200, req, &token, user)
         }
         _ => Err(ApiError::new(401, "invalid credentials")),
     }
@@ -88,12 +96,19 @@ pub fn logout(c: &mut Connection, req: &Req) -> Res {
     if let Some(t) = &req.token {
         c.execute("DELETE FROM auth_tokens WHERE token_hash = ?1", [sha256(t)])?;
     }
-    no_content()
+    let r = no_content()?;
+    Ok(if req.token_from_cookie || req.cookie_mode { r.with_header("Set-Cookie", session_cookie("", 0)) } else { r })
 }
 
-/// Renvoie l'id de l'utilisateur authentifié par le header `Authorization: Bearer <token>`.
+/// Renvoie l'id de l'utilisateur authentifié (header Bearer ou cookie de session).
 pub fn authenticate(c: &Connection, req: &Req) -> Result<i64, ApiError> {
     let token = req.token.as_deref().ok_or_else(ApiError::unauthorized)?;
+    // CSRF : un navigateur joint le cookie à toute requête vers l'API, même lancée par un
+    // autre site. Exiger un header personnalisé force un contrôle CORS, que seules les
+    // origines autorisées passent.
+    if req.token_from_cookie && req.is_unsafe() && !req.csrf_header {
+        return Err(ApiError::new(403, "missing X-Requested-With header"));
+    }
     c.prepare_cached(&format!(
         "SELECT user_id FROM auth_tokens WHERE token_hash = ?1 AND expires_at > {NOW}"
     ))?
@@ -102,16 +117,33 @@ pub fn authenticate(c: &Connection, req: &Req) -> Result<i64, ApiError> {
     .ok_or_else(ApiError::unauthorized)
 }
 
-fn issue_token(c: &Connection, uid: i64) -> Result<Value, ApiError> {
+/// Réponse de connexion : jeton dans le corps (mobile) ou dans un cookie HttpOnly (web).
+fn session_reply(status: u16, req: &Req, token: &str, user: Value) -> Res {
+    if req.cookie_mode {
+        Ok(reply(status, Some(json!({ "user": user })))
+            .with_header("Set-Cookie", session_cookie(token, SESSION_DAYS * 86_400)))
+    } else {
+        Ok(reply(status, Some(json!({ "token": token, "user": user }))))
+    }
+}
+
+fn session_cookie(value: &str, max_age: u32) -> String {
+    let secure = if config().cookie_secure { "; Secure" } else { "" };
+    format!("{SESSION_COOKIE}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}")
+}
+
+fn issue_token(c: &Connection, uid: i64) -> Result<String, ApiError> {
     let mut raw = [0u8; 32];
     getrandom::fill(&mut raw).map_err(|_| ApiError::internal())?;
     let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
     c.execute(
-        "INSERT INTO auth_tokens (token_hash, user_id, expires_at)
-         VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days'))",
+        &format!(
+            "INSERT INTO auth_tokens (token_hash, user_id, expires_at)
+             VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+{SESSION_DAYS} days'))"
+        ),
         params![sha256(&token), uid],
     )?;
-    Ok(json!({ "token": token, "user": views::me(c, uid)? }))
+    Ok(token)
 }
 
 fn sha256(s: &str) -> Vec<u8> {

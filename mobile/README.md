@@ -1,0 +1,66 @@
+# App mobile (Expo)
+
+App iOS, Android et web du suivi de sessions de surf : Expo SDK 58, Expo Router, TypeScript. Elle consomme l’API décrite dans [`../backend/api.md`](../backend/api.md).
+
+## Prérequis
+
+- **Node 22, 24 ou 26.** Node 25 n’est pas pris en charge par Expo. La version de référence est dans `.nvmrc` (24).
+- **Yarn 1** (`yarn install`). Pour ajouter un paquet, toujours passer par `npx expo install <paquet>` : il choisit la version compatible avec le SDK et utilise yarn.
+- L’API qui tourne : `docker compose up -d` à la racine du dépôt.
+
+## Lancer
+
+C’est un *development build* (pas Expo Go) : il faut compiler l’app native une fois, puis on itère sur le JavaScript.
+
+```sh
+yarn install
+npx expo run:ios        # simulateur iOS (Xcode requis), compile puis lance Metro
+npx expo run:android    # émulateur Android (Android Studio requis)
+npx expo start --web    # version web, sur http://localhost:8081
+```
+
+Recompiler (`npx expo prebuild --clean` puis `run:ios` / `run:android`) après avoir ajouté un module natif ou modifié `app.json`. Les dossiers `ios/` et `android/` sont générés (*Continuous Native Generation*) : ne pas les modifier à la main ni les versionner.
+
+### Téléphone physique
+
+Le téléphone ne voit pas `localhost`. Copier `.env.example` en `.env` et y mettre l’IP du Mac sur le réseau local :
+
+```sh
+EXPO_PUBLIC_API_URL=http://192.168.1.20:8080
+```
+
+## Vérifier
+
+```sh
+yarn typecheck          # tsc --noEmit
+npx expo lint
+npx expo-doctor
+```
+
+## Organisation
+
+```
+src/
+├── app/                  # routes Expo Router (un fichier = un écran)
+│   ├── _layout.tsx       # polices, session, garde d’accès (auth ↔ app)
+│   ├── (auth)/           # accueil, connexion, inscription + consentement santé
+│   └── (app)/
+│       ├── (tabs)/       # Feed, Log (ouvre la modale), Profil
+│       ├── log/          # modale de log : durée → potes et détails → avis
+│       ├── sessions/[id] # détail d’une session
+│       ├── spots/        # météo d’un spot, choix du spot favori
+│       ├── health/[id]   # signalement santé
+│       └── friends.tsx   # recherche de potes
+├── api/                  # client HTTP typé (voir backend/api.md)
+├── auth/session.tsx      # session : Bearer + SecureStore (natif), cookie HttpOnly (web)
+├── components/           # UI partagée (thème du canvas de design)
+├── lib/                  # mise en forme, météo Open-Meteo, brouillon du log
+└── theme.ts              # couleurs et polices du design system
+```
+
+## Points à connaître
+
+- **Authentification.** Sur iOS et Android, le jeton est gardé dans SecureStore (Keychain / Keystore). Sur le web, l’API pose un cookie HttpOnly, et rien n’est stocké en JavaScript.
+- **Météo.** L’app appelle Open-Meteo directement, avec un cache de 15 min. La licence CC BY 4.0 impose d’afficher « Données météo : Open-Meteo.com » sous chaque donnée météo. La marée est une estimation du modèle, peu précise près des côtes. Le passage côté backend (cache partagé) est prévu.
+- **Design.** Couleurs, polices (Funnel Display / Funnel Sans) et images aériennes viennent du canvas « App surf : design ». Les couleurs oklch y sont converties en hex dans `src/theme.ts`.
+- **Pas encore fait :** photos de session, notifications (rappel santé à 24/48 h), carte des spots.

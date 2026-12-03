@@ -5,6 +5,10 @@ services:
     environment:
       DATABASE_PATH: /data/surf.db
       PORT: "8080"
+      # Origines web autorisées à utiliser le cookie de session (app Expo web en dev).
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      # En dev on est en http:// ; mettre true (défaut du binaire) derrière HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "8080:8080"
     volumes:

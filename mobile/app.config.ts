@@ -1,0 +1,87 @@
+/**
+ * Configuration Expo par variante (même schéma que footin / kanzun) :
+ * EXPO_PUBLIC_ENV_NAME = development | preview | production, lu depuis .env.<variante>
+ * (chargé automatiquement par Expo CLI, ou par dotenvx dans les scripts de build).
+ * Chaque variante a son propre identifiant : les trois apps peuvent coexister sur un téléphone.
+ */
+import type { ExpoConfig } from 'expo/config';
+
+type EnvName = 'development' | 'preview' | 'production';
+
+export const envname = getEnvname();
+const appId = getUniqueIdentifier();
+const appName = getAppName();
+
+const LOCATION_PERMISSION = 'Ta position sert à trouver les spots autour de toi et à ajouter un spot manquant.';
+
+export default (): ExpoConfig => ({
+  name: appName,
+  slug: 'surf', // doit correspondre au slug du projet EAS
+  version: require('./package.json').version,
+  scheme: appId,
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  userInterfaceStyle: 'light',
+  ios: {
+    bundleIdentifier: appId,
+    // Signature pour installer sur un iPhone branché (APPLE_TEAM_ID dans .env.local).
+    appleTeamId: process.env.APPLE_TEAM_ID,
+    supportsTablet: false,
+    icon: './assets/expo.icon',
+    config: { usesNonExemptEncryption: false },
+  },
+  android: {
+    package: appId,
+    adaptiveIcon: {
+      backgroundColor: '#FAF9F5',
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  web: {
+    output: 'single',
+    favicon: './assets/images/favicon.png',
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    ['expo-dev-client', { launchMode: 'most-recent' }],
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: '#FAF9F5',
+        image: './assets/images/splash-icon.png',
+        imageWidth: 76,
+      },
+    ],
+    ['expo-location', { locationWhenInUsePermission: LOCATION_PERMISSION }],
+  ],
+  experiments: {
+    typedRoutes: true,
+    reactCompiler: true,
+  },
+});
+
+function getEnvname(): EnvName {
+  const name = process.env.EXPO_PUBLIC_ENV_NAME;
+  if (name !== 'development' && name !== 'preview' && name !== 'production') {
+    throw new Error(
+      `EXPO_PUBLIC_ENV_NAME est obligatoire (development | preview | production), reçu : ${name ?? 'rien'}`,
+    );
+  }
+  return name;
+}
+
+function getAppName() {
+  if (envname === 'development') return 'Surf (Dev)';
+  if (envname === 'preview') return 'Surf (Preview)';
+  return 'Surf';
+}
+
+function getUniqueIdentifier() {
+  if (envname === 'development') return 'fr.ndli2026.surf.dev';
+  if (envname === 'preview') return 'fr.ndli2026.surf.preview';
+  return 'fr.ndli2026.surf';
+}

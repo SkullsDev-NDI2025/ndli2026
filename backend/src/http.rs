@@ -1,6 +1,6 @@
 //! Couche HTTP : lecture de la requête, réponses JSON, erreurs.
 
-use std::{collections::HashMap, io::Read, str::FromStr};
+use std::{collections::HashMap, env, io::Read, str::FromStr, sync::OnceLock};
 
 use rusqlite::{ffi, Connection};
 use serde::de::DeserializeOwned;
@@ -9,15 +9,51 @@ use tiny_http::{Header, Method, Request, Response};
 
 const MAX_BODY: usize = 64 * 1024;
 
+/// Nom du cookie de session (client web).
+pub const SESSION_COOKIE: &str = "surf_session";
+
+pub struct Config {
+    /// Origines web autorisées à appeler l'API avec cookie (CORS_ORIGINS, séparées par des virgules).
+    pub cors_origins: Vec<String>,
+    /// Attribut `Secure` du cookie (COOKIE_SECURE=false seulement en dev, sur http://).
+    pub cookie_secure: bool,
+}
+
+pub fn config() -> &'static Config {
+    static CONFIG: OnceLock<Config> = OnceLock::new();
+    CONFIG.get_or_init(|| Config {
+        cors_origins: env::var("CORS_ORIGINS")
+            .unwrap_or_else(|_| "http://localhost:8081".into())
+            .split(',')
+            .map(|o| o.trim().trim_end_matches('/').to_owned())
+            .filter(|o| !o.is_empty())
+            .collect(),
+        cookie_secure: env::var("COOKIE_SECURE").map_or(true, |v| v != "false"),
+    })
+}
+
 pub struct Req {
     pub method: String,
     pub path: Vec<String>,
     pub query: HashMap<String, String>,
+    /// Jeton de session : header `Authorization: Bearer` (mobile) ou cookie (web).
     pub token: Option<String>,
+    /// Le jeton vient du cookie (et non du header Authorization).
+    pub token_from_cookie: bool,
+    /// Le client web demande une session par cookie (`X-Auth-Mode: cookie`).
+    pub cookie_mode: bool,
+    /// Header anti-CSRF présent (`X-Requested-With`) : impossible à envoyer depuis
+    /// un autre site sans passer le contrôle CORS.
+    pub csrf_header: bool,
     pub body: Vec<u8>,
 }
 
 impl Req {
+    /// Méthode qui modifie des données (protégée contre le CSRF en mode cookie).
+    pub fn is_unsafe(&self) -> bool {
+        !matches!(self.method.as_str(), "GET" | "HEAD" | "OPTIONS")
+    }
+
     /// Corps JSON désérialisé ; un corps vide vaut `{}`.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, ApiError> {
         let body: &[u8] = if self.body.iter().all(u8::is_ascii_whitespace) { b"{}" } else { &self.body };
@@ -84,29 +120,57 @@ impl From<rusqlite::Error> for ApiError {
 pub struct Reply {
     pub status: u16,
     pub body: Option<Value>,
+    /// En-têtes supplémentaires (ex. Set-Cookie).
+    pub headers: Vec<(&'static str, String)>,
+}
+
+impl Reply {
+    pub fn with_header(mut self, k: &'static str, v: String) -> Self {
+        self.headers.push((k, v));
+        self
+    }
 }
 
 pub type Res = Result<Reply, ApiError>;
 
+pub fn reply(status: u16, body: Option<Value>) -> Reply {
+    Reply { status, body, headers: Vec::new() }
+}
 pub fn ok(v: Value) -> Res {
-    Ok(Reply { status: 200, body: Some(v) })
+    Ok(reply(200, Some(v)))
 }
 pub fn created(v: Value) -> Res {
-    Ok(Reply { status: 201, body: Some(v) })
+    Ok(reply(201, Some(v)))
 }
 pub fn no_content() -> Res {
-    Ok(Reply { status: 204, body: None })
+    Ok(reply(204, None))
+}
+
+fn header_value<'a>(rq: &'a Request, name: &'static str) -> Option<&'a str> {
+    rq.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
+}
+
+fn cookie<'a>(rq: &'a Request, name: &str) -> Option<&'a str> {
+    rq.headers()
+        .iter()
+        .filter(|h| h.field.equiv("Cookie"))
+        .flat_map(|h| h.value.as_str().split(';'))
+        .filter_map(|kv| kv.trim().split_once('='))
+        .find(|(k, _)| *k == name)
+        .map(|(_, v)| v)
 }
 
 fn read(rq: &mut Request) -> Result<Req, ApiError> {
     let url = rq.url().to_owned();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-    let token = rq
-        .headers()
-        .iter()
-        .find(|h| h.field.equiv("Authorization"))
-        .and_then(|h| h.value.as_str().strip_prefix("Bearer "))
+    let bearer = header_value(rq, "Authorization")
+        .and_then(|v| v.strip_prefix("Bearer "))
         .map(|t| t.trim().to_owned());
+    let from_cookie = cookie(rq, SESSION_COOKIE).filter(|v| !v.is_empty()).map(str::to_owned);
+    let token_from_cookie = bearer.is_none() && from_cookie.is_some();
+    let token = bearer.or(from_cookie);
+    let cookie_mode = header_value(rq, "X-Auth-Mode").is_some_and(|v| v.eq_ignore_ascii_case("cookie"));
+    let csrf_header = header_value(rq, "X-Requested-With").is_some_and(|v| !v.is_empty());
     let method = rq.method().as_str().to_owned();
 
     let mut body = Vec::new();
@@ -123,33 +187,55 @@ fn read(rq: &mut Request) -> Result<Req, ApiError> {
         path: path.split('/').filter(|s| !s.is_empty()).map(str::to_owned).collect(),
         query: parse_query(query),
         token,
+        token_from_cookie,
+        cookie_mode,
+        csrf_header,
         body,
     })
 }
 
 pub fn serve(conn: &mut Connection, mut rq: Request) {
-    let (status, body) = if *rq.method() == Method::Options {
-        (204, None)
+    // CORS avec cookies : l'origine doit être nommée explicitement (pas de `*`).
+    // Les apps natives n'envoient pas d'Origin et ne sont pas concernées.
+    let origin = header_value(&rq, "Origin")
+        .map(|o| o.trim_end_matches('/'))
+        .filter(|o| config().cors_origins.iter().any(|a| a == o))
+        .map(str::to_owned);
+
+    let r = if *rq.method() == Method::Options {
+        reply(204, None)
     } else {
         match read(&mut rq).and_then(|req| crate::api::dispatch(conn, &req)) {
-            Ok(r) => (r.status, r.body.map(|v| v.to_string())),
-            Err(e) => (e.status, Some(json!({ "error": e.msg }).to_string())),
+            Ok(r) => r,
+            Err(e) => reply(e.status, Some(json!({ "error": e.msg }))),
         }
     };
 
+    let body = r.body.map(|v| v.to_string());
     let has_body = body.is_some();
-    let mut resp = Response::from_data(body.unwrap_or_default().into_bytes()).with_status_code(status);
-    resp.add_header(header("Access-Control-Allow-Origin", "*"));
-    resp.add_header(header("Access-Control-Allow-Headers", "authorization, content-type"));
-    resp.add_header(header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS"));
+    let mut resp = Response::from_data(body.unwrap_or_default().into_bytes()).with_status_code(r.status);
+    resp.add_header(header("Vary", "Origin"));
+    if let Some(o) = origin {
+        resp.add_header(header("Access-Control-Allow-Origin", &o));
+        resp.add_header(header("Access-Control-Allow-Credentials", "true"));
+        resp.add_header(header(
+            "Access-Control-Allow-Headers",
+            "authorization, content-type, x-auth-mode, x-requested-with",
+        ));
+        resp.add_header(header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS"));
+        resp.add_header(header("Access-Control-Max-Age", "600"));
+    }
     if has_body {
         resp.add_header(header("Content-Type", "application/json"));
+    }
+    for (k, v) in &r.headers {
+        resp.add_header(header(k, v));
     }
     let _ = rq.respond(resp);
 }
 
 fn header(k: &str, v: &str) -> Header {
-    Header::from_bytes(k.as_bytes(), v.as_bytes()).expect("static header")
+    Header::from_bytes(k.as_bytes(), v.as_bytes()).expect("valid header")
 }
 
 fn parse_query(q: &str) -> HashMap<String, String> {

@@ -1,0 +1,121 @@
+/** Types de l’API backend : voir backend/api.md. */
+
+export type Crowd = 'calm' | 'ok' | 'crowded';
+export type Visibility = 'public' | 'friends' | 'private';
+export type HealthStatus = 'ok' | 'issue';
+export type Symptom = 'gastro' | 'ear' | 'eye' | 'skin' | 'respiratory' | 'fever' | 'other';
+
+export type Spot = {
+  id: number;
+  name: string;
+  region: string | null;
+  country: string;
+  lat: number;
+  lon: number;
+  distance_km?: number;
+};
+
+export type SpotDetail = Spot & {
+  last_7_days: {
+    sessions: number;
+    avg_wave_quality: number | null;
+    crowd: Record<Crowd, number>;
+  };
+};
+
+export type Me = {
+  id: number;
+  email: string;
+  display_name: string;
+  favorite_spot: Spot | null;
+  last_spot: Spot | null;
+  health_consent: boolean;
+  created_at: string;
+};
+
+export type UserRef = { id: number; display_name: string };
+
+export type User = UserRef & { i_follow: boolean; follows_me: boolean };
+
+export type Conditions = {
+  swell_height_m: number | null;
+  swell_period_s: number | null;
+  swell_direction_deg: number | null;
+  wind_speed_kmh: number | null;
+  wind_direction_deg: number | null;
+  water_temp_c: number | null;
+  air_temp_c: number | null;
+};
+
+export type Shakas = { count: number; mine: boolean; recent: UserRef[] };
+
+export type HealthReport = {
+  id: number;
+  symptoms: Symptom[];
+  onset_date: string;
+  notes: string | null;
+  created_at: string;
+};
+
+export type Session = {
+  id: number;
+  user: UserRef;
+  spot: Spot;
+  title: string | null;
+  session_date: string;
+  start_time: string | null;
+  duration_min: number;
+  notes: string | null;
+  crowd: Crowd | null;
+  wave_quality: number | null;
+  conditions: Conditions | null;
+  visibility: Visibility;
+  tagged: UserRef[];
+  shakas: Shakas;
+  comment_count: number;
+  created_at: string;
+  updated_at: string;
+  // Propriétaire uniquement
+  water_dirty?: boolean | null;
+  water_dirty_revised_at?: string | null;
+  health_status?: HealthStatus | null;
+  health_checked_at?: string | null;
+  health_reports?: HealthReport[];
+};
+
+export type Comment = {
+  id: number;
+  user: UserRef;
+  body: string;
+  created_at: string;
+  can_delete: boolean;
+};
+
+export type MyStats = {
+  year: number;
+  sessions: number;
+  minutes: number;
+  spots: number;
+  by_month: number[];
+  top_spots: { spot: Spot; sessions: number }[];
+};
+
+/** `token` est absent sur le web : la session y est un cookie HttpOnly. */
+export type AuthResponse = { token?: string; user: Me };
+
+export type NewSession = {
+  spot_id?: number;
+  session_date?: string;
+  start_time?: string | null;
+  duration_min: number;
+  title?: string | null;
+  notes?: string | null;
+  crowd?: Crowd | null;
+  wave_quality?: number | null;
+  water_dirty?: boolean | null;
+  conditions?: Partial<Conditions> | null;
+  visibility?: Visibility;
+  tagged_user_ids?: number[];
+};
+
+export type SessionPatch = Partial<Omit<NewSession, 'duration_min'>> & { duration_min?: number };
