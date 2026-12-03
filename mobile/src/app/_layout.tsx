@@ -5,10 +5,11 @@ import { FunnelSans_400Regular } from '@expo-google-fonts/funnel-sans/400Regular
 import { FunnelSans_500Medium } from '@expo-google-fonts/funnel-sans/500Medium';
 import { FunnelSans_600SemiBold } from '@expo-google-fonts/funnel-sans/600SemiBold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { SessionProvider, useSession } from '@/auth/session';
 import { colors } from '@/theme';
@@ -34,7 +35,10 @@ export default function RootLayout() {
 
 function RootStack({ fontsReady }: { fontsReady: boolean }) {
   const { me } = useSession();
-  const ready = fontsReady && me !== undefined;
+  const pathname = usePathname();
+  // La landing web reste accessible même si l’API ne répond pas.
+  // Les liens profonds attendent la session pour éviter une redirection prématurée.
+  const ready = (Platform.OS === 'web' && pathname === '/') || (fontsReady && me !== undefined);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -46,10 +50,15 @@ function RootStack({ fontsReady }: { fontsReady: boolean }) {
     <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
-        <Stack.Protected guard={!!me}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="app" />
+        <Stack.Protected guard={!!me && me.onboarding_completed} redirectTo="/app">
           <Stack.Screen name="(app)" />
         </Stack.Protected>
-        <Stack.Protected guard={!me}>
+        <Stack.Protected guard={!!me && !me.onboarding_completed} redirectTo="/app">
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={!me} redirectTo="/app">
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>

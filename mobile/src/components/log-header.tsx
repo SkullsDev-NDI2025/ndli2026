@@ -12,7 +12,7 @@ export function useCloseLog() {
   return () => {
     const parent = navigation.getParent();
     if (parent?.canGoBack()) parent.goBack();
-    else router.replace('/');
+    else router.replace('/home');
   };
 }
 

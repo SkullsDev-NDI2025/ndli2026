@@ -78,6 +78,11 @@ pub fn me(c: &Connection, uid: i64) -> Result<Value> {
             [uid],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )?;
+    let (share_sessions, onboarding_completed): (bool, bool) = c.query_row(
+        "SELECT sessions_shared_at IS NOT NULL, onboarding_completed_at IS NOT NULL FROM users WHERE id = ?1",
+        [uid],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
     Ok(json!({
         "id": uid,
         "email": email,
@@ -85,6 +90,8 @@ pub fn me(c: &Connection, uid: i64) -> Result<Value> {
         "favorite_spot": spot_or_null(c, fav)?,
         "last_spot": spot_or_null(c, last_spot_id(c, uid)?)?,
         "health_consent": consent.is_some(),
+        "share_sessions": share_sessions,
+        "onboarding_completed": onboarding_completed,
         "created_at": created,
     }))
 }

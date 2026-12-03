@@ -11,6 +11,7 @@ export type LogDraft = {
   title: string;
   notes: string;
   tagged: number[];
+  taggedNames: string[];
   /** Session créée à la validation de l’étape 2. */
   sessionId: number | null;
 };
@@ -25,6 +26,7 @@ export function LogDraftProvider({ initialSpot, children }: { initialSpot: Spot 
     title: '',
     notes: '',
     tagged: [],
+    taggedNames: [],
     sessionId: null,
   });
   return <Ctx value={{ draft, update: (p) => setDraft((d) => ({ ...d, ...p })) }}>{children}</Ctx>;

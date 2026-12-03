@@ -3,7 +3,8 @@ import type { Crowd, Session, Symptom } from '@/api/types';
 
 export const CROWD_LABEL: Record<Crowd, string> = { calm: 'Calme', ok: 'Ça va', crowded: 'Bondé' };
 export const FEED_CROWD_LABEL: Record<Crowd, string> = { calm: 'Peu de monde', ok: 'Du monde', crowded: 'Bondé' };
-export const WAVE_LABEL = ['Plat', 'Petit', 'Correct', 'Bien', 'Épique'];
+/** Notes de vagues 1 à 5, dans l’ordre du sélecteur. */
+export const WAVE_LABEL = ['Plat', 'Petit', 'Correct', 'Bien', 'Épique'] as const;
 
 export const SYMPTOM_LABEL: Record<Symptom, string> = {
   gastro: 'Troubles digestifs',

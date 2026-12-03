@@ -4,6 +4,18 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors } from '@/theme';
 
 const PATHS = {
+  ear: <><Path d="M7 9a5 5 0 0 1 10 0c0 2.4-1.6 3.6-2.7 4.6-1 .9-1.3 1.6-1.3 2.9a3 3 0 0 1-6 0" /><Path d="M10 9a2 2 0 0 1 4 0c0 1-1 1.5-1.5 2" /></>,
+  germ: <><Circle cx={12} cy={12} r={5} /><Path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" /></>,
+  skin: <><Path d="M3 17c3-3 6-4.5 9-4.5s6 1.5 9 4.5" /><Circle cx={8} cy={9} r={1} /><Circle cx={12} cy={7} r={1} /><Circle cx={16} cy={9} r={1} /></>,
+  mail: <><Rect x={3} y={5} width={18} height={14} rx={2} /><Path d="M3.5 6.5 12 13l8.5-6.5" /></>,
+  lock: <><Rect x={5} y={11} width={14} height={9} rx={2} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  navigation: <Path d="m3 11 18-8-8 18-2-8z" />,
+  incident: <><Path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" /><Path d="M12 10v4M12 16.5v.5" /></>,
+  star: <Path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z" />,
+  wind: <Path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h6" />,
+  thermometer: <><Path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z" /><Path d="M12 8v9" /></>,
+  sun: <><Circle cx={12} cy={12} r={4} /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" /></>,
+  arrow: <Path d="M5 12h14M14 7l5 5-5 5" />,
   chevronDown: <Path d="M6 9l6 6 6-6" />,
   chevronRight: <Path d="M9 6l6 6-6 6" />,
   back: <Path d="M15 6l-6 6 6 6" />,
@@ -84,18 +96,20 @@ export function Icon({
   size = 22,
   color = colors.ink,
   strokeWidth = 1.75,
+  fill = 'none',
 }: {
   name: IconName;
   size?: number;
   color?: string;
   strokeWidth?: number;
+  fill?: string;
 }) {
   return (
     <Svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={fill}
       stroke={color}
       strokeWidth={strokeWidth}
       strokeLinecap="round"

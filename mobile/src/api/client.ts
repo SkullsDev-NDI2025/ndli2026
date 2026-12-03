@@ -3,6 +3,7 @@
  */
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { apiErrorMessage } from '@/lib/api-errors';
 
 import type {
   AuthResponse,
@@ -40,6 +41,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public readonly details?: string,
   ) {
     super(message);
   }
@@ -79,15 +81,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'Impossible de joindre le serveur. Vérifie ta connexion.');
+    throw new ApiError(0, apiErrorMessage(0, null));
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const authRoute = path.startsWith('/auth/');
     if (res.status === 401 && !authRoute && (token || WEB)) onUnauthorized?.();
-    throw new ApiError(res.status, data?.error ?? `Erreur ${res.status}`);
+    throw new ApiError(res.status, apiErrorMessage(res.status, data?.error), typeof data?.error === 'string' ? data.error : undefined);
   }
+  if (data === null) throw new ApiError(502, apiErrorMessage(502, null));
   return data as T;
 }
 
@@ -110,7 +113,7 @@ export const api = {
   logout: () => post<void>('/auth/logout'),
 
   me: () => get<Me>('/me'),
-  updateMe: (b: { display_name?: string; favorite_spot_id?: number | null; health_consent?: boolean }) =>
+  updateMe: (b: { display_name?: string; favorite_spot_id?: number | null; health_consent?: boolean; share_sessions?: boolean; onboarding_completed?: boolean }) =>
     patch<Me>('/me', b),
   following: () => get<User[]>('/me/following'),
   myStats: (year?: number) => get<MyStats>(`/me/stats${qs({ year })}`),

@@ -21,6 +21,8 @@ pub fn spots(c: &Connection) -> Res {
                     count(*) FILTER (WHERE s.health_status IS NOT NULL),
                     count(*) FILTER (WHERE s.health_status = 'issue')
              FROM surf_sessions s JOIN spots sp ON sp.id = s.spot_id
+             JOIN users u ON u.id = s.user_id
+             WHERE u.sessions_shared_at IS NOT NULL
              GROUP BY s.spot_id, month
              HAVING count(DISTINCT s.user_id) >= ?1
              ORDER BY month DESC, s.spot_id",

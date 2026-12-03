@@ -8,7 +8,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { api, setToken, setUnauthorizedHandler } from '@/api/client';
+import { api, ApiError, setToken, setUnauthorizedHandler } from '@/api/client';
 import type { AuthResponse, Me } from '@/api/types';
 
 const TOKEN_KEY = 'surf.token';
@@ -67,8 +67,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMe(user);
     },
     signOut: async () => {
-      // Côté web, c’est l’API qui efface le cookie.
-      await api.logout().catch(() => {});
+      // Sur le web, ne pas annoncer une déconnexion si le cookie reste valide.
+      try {
+        await api.logout();
+      } catch (error) {
+        if (WEB && !(error instanceof ApiError && error.status === 401)) throw error;
+      }
       await clearLocal();
     },
     setMe,

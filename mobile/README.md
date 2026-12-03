@@ -10,7 +10,7 @@ App iOS, Android et web du suivi de sessions de surf : Expo SDK 58, Expo Router,
 
 ## Lancer
 
-C’est un *development build* (pas Expo Go) : il faut compiler l’app native une fois, puis on itère sur le JavaScript.
+C’est un _development build_ (pas Expo Go) : il faut compiler l’app native une fois, puis on itère sur le JavaScript.
 
 ```sh
 yarn install
@@ -19,7 +19,7 @@ npx expo run:android    # émulateur Android (Android Studio requis)
 npx expo start --web    # version web, sur http://localhost:8081
 ```
 
-Recompiler (`npx expo prebuild --clean` puis `run:ios` / `run:android`) après avoir ajouté un module natif ou modifié `app.json`. Les dossiers `ios/` et `android/` sont générés (*Continuous Native Generation*) : ne pas les modifier à la main ni les versionner.
+Recompiler (`npx expo prebuild --clean` puis `run:ios` / `run:android`) après avoir ajouté un module natif ou modifié `app.json`. Les dossiers `ios/` et `android/` sont générés (_Continuous Native Generation_) : ne pas les modifier à la main ni les versionner.
 
 ### Téléphone physique
 

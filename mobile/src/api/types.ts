@@ -32,6 +32,8 @@ export type Me = {
   favorite_spot: Spot | null;
   last_spot: Spot | null;
   health_consent: boolean;
+  share_sessions: boolean;
+  onboarding_completed: boolean;
   created_at: string;
 };
 

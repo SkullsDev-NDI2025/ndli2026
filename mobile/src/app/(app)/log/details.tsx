@@ -72,6 +72,7 @@ export default function LogDetails() {
         const s = await api.createSession({ ...base, conditions });
         update({ sessionId: s.id });
       }
+      update({ taggedNames: withDetails ? friends.filter((f) => draft.tagged.includes(f.id)).map((f) => firstName(f.display_name)) : [] });
       void refreshMe();
       router.push('/log/review');
     } catch (e) {

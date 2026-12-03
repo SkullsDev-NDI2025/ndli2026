@@ -9,6 +9,8 @@ mod spots;
 mod stats;
 mod validate;
 mod views;
+#[cfg(test)]
+mod onboarding_tests;
 
 use rusqlite::Connection;
 use serde_json::json;

@@ -133,6 +133,8 @@ Profil complet de l'utilisateur connecté.
   },
   "last_spot": { "...": "Spot du dernier log, ou null" },
   "health_consent": true,
+  "share_sessions": false,
+  "onboarding_completed": true,
   "created_at": "2026-12-03T21:06:39.759Z"
 }
 ```
@@ -340,7 +342,7 @@ L'app récupère la météo elle-même sur Open-Meteo et envoie un relevé au mo
 | `email`          | obligatoire, normalisé en minuscules                                                                                                                                            |
 | `password`       | obligatoire, 8 caractères minimum, 72 octets maximum                                                                                                                            |
 | `display_name`   | obligatoire, 1 à 50 caractères                                                                                                                                                  |
-| `health_consent` | facultatif, défaut `false`. Consentement explicite au traitement des données de santé (RGPD art. 9), à recueillir pendant l'onboarding. Sans lui, le suivi santé est désactivé. |
+| `health_consent` | facultatif, défaut `false`. Consentement explicite au traitement des données de santé, demandé séparément au signalement d’un symptôme. Sans lui, le suivi santé est désactivé. |
 
 `201` renvoie `{ "token": "…", "user": Me }`, ou `{ "user": Me }` avec le cookie `surf_session` en mode web (`X-Auth-Mode: cookie`). `409` si l'e-mail est déjà inscrit.
 
@@ -373,8 +375,12 @@ Renvoie [Me](#me).
 | `display_name`     | 1 à 50 caractères                                                          |
 | `favorite_spot_id` | _effaçable_ : `null` retire le spot favori. `400` si le spot n'existe pas. |
 | `health_consent`   | `true` donne le consentement, `false` le retire                            |
+| `share_sessions` | Partage des sessions dans les statistiques anonymes de l’association. Indépendant de `health_consent`, désactivé par défaut ; `false` retire les sessions des agrégats. |
+| `onboarding_completed` | `true` termine l’onboarding, à condition d’avoir un spot favori. Le choix de partage peut rester `false`. |
 
 Renvoie Me.
+
+Les nouveaux comptes commencent avec `onboarding_completed: false`. Après l’inscription, enregistrer le spot favori, puis envoyer le choix `share_sessions` et `onboarding_completed: true`. `GET /me` permet de reprendre ce parcours sur un autre appareil. Les comptes antérieurs à la migration 004 conservent leur accès à l’app sans refaire l’onboarding ; aucun accord de partage ne leur est ajouté.
 
 #### `DELETE /me`
 
@@ -642,6 +648,8 @@ Suivre ou ne plus suivre quelqu'un. Il devient ami quand il me suit aussi. `POST
 #### `GET /stats/spots`
 
 Agrégats par spot et par mois, du plus récent au plus ancien. **k-anonymat :** un groupe (spot, mois) n'apparaît qu'à partir de **5 surfeurs distincts**.
+
+Seules les sessions des utilisateurs ayant activé `share_sessions` sont incluses. Le seuil de 5 surfeurs est calculé après ce filtre.
 
 ```json
 [

@@ -43,6 +43,7 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
+    "web:build": "expo export --platform web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "local:prebuild": "NODE_ENV=development dotenvx run -f .env.development -f .env.local --ignore=MISSING_ENV_FILE -- npx expo prebuild",

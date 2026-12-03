@@ -20,8 +20,7 @@ export default function Login() {
     try {
       await signIn(await api.login({ email, password }));
     } catch (e) {
-      const msg = (e as Error).message;
-      setError(msg === 'invalid credentials' ? 'E-mail ou mot de passe incorrect.' : msg);
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }

@@ -27,6 +27,8 @@ export type Weather = {
   /** Prochaines pleines et basses mers, estimées depuis le niveau de la mer modélisé. */
   tides: Tide[];
   tideRising: boolean | null;
+  /** Niveau marin horaire autour de maintenant, pour tracer la marée réelle du modèle. */
+  tideLevels: { time: string; height: number }[];
 };
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -90,6 +92,10 @@ async function fetchWeather(lat: number, lon: number): Promise<Weather> {
     airTemp: f.current?.temperature_2m ?? null,
     airNote: describe(code),
     hourly,
+    tideLevels: times.slice(Math.max(0, start - 3), start + 13).flatMap((time, i) => {
+      const height = levels[Math.max(0, start - 3) + i];
+      return height == null ? [] : [{ time, height }];
+    }),
     ...tidesFrom(times, levels, start),
   };
 }

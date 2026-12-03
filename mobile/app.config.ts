@@ -27,13 +27,13 @@ export default (): ExpoConfig => ({
     // Signature pour installer sur un iPhone branché (APPLE_TEAM_ID dans .env.local).
     appleTeamId: process.env.APPLE_TEAM_ID,
     supportsTablet: false,
-    icon: './assets/expo.icon',
+    icon: './assets/images/icon.png',
     config: { usesNonExemptEncryption: false },
   },
   android: {
     package: appId,
     adaptiveIcon: {
-      backgroundColor: '#FAF9F5',
+      backgroundColor: '#B7DEE7',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',

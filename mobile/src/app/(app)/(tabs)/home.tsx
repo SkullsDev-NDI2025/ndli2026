@@ -20,6 +20,7 @@ const PAGE = 20;
 export default function Feed() {
   const me = useMe();
   const feed = useQuery(() => api.feed(), 'feed');
+  const [refreshing, setRefreshing] = useState(false);
   const [more, setMore] = useState<{ items: Session[]; done: boolean; busy: boolean }>({ items: [], done: false, busy: false });
 
   const first = feed.data ?? [];
@@ -39,8 +40,13 @@ export default function Feed() {
   };
 
   const refresh = async () => {
-    setMore({ items: [], done: false, busy: false });
-    await feed.reload();
+    setRefreshing(true);
+    try {
+      setMore({ items: [], done: false, busy: false });
+      await feed.reload();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const spot = me.favorite_spot;
@@ -79,6 +85,8 @@ export default function Feed() {
     <SafeAreaView style={styles.root} edges={['top']}>
       <FlatList
         style={styles.list}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
         contentContainerStyle={styles.content}
         data={items}
         keyExtractor={(s) => String(s.id)}
@@ -89,7 +97,7 @@ export default function Feed() {
         ListEmptyComponent={feed.loading ? undefined : <EmptyFeed />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        refreshControl={<RefreshControl refreshing={feed.loading && !!feed.data} onRefresh={refresh} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
         showsVerticalScrollIndicator={false}
       />
     </SafeAreaView>

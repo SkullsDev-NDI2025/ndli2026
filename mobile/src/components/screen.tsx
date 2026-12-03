@@ -41,6 +41,9 @@ export function Screen({
     <ScrollView
       style={styles.flex}
       contentContainerStyle={[styles.content, contentStyle]}
+      // SafeAreaView gère déjà les marges de sécurité.
+      contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustContentInsets={false}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       refreshControl={

@@ -7,7 +7,7 @@ use serde_json::json;
 use super::{spots, validate, views};
 use crate::{
     db::{self, NOW},
-    http::{no_content, ok, Req, Res},
+    http::{no_content, ok, ApiError, Req, Res},
 };
 
 #[derive(Deserialize)]
@@ -18,6 +18,8 @@ struct UpdateMe {
     #[serde(default, deserialize_with = "validate::patch")]
     favorite_spot_id: Option<Option<i64>>,
     health_consent: Option<bool>,
+    share_sessions: Option<bool>,
+    onboarding_completed: Option<bool>,
 }
 
 pub fn get(c: &Connection, uid: i64) -> Res {
@@ -46,6 +48,23 @@ pub fn update(c: &mut Connection, uid: i64, req: &Req) -> Res {
         Some(false) => tx.execute("UPDATE users SET health_consent_at = NULL WHERE id = ?1", [uid])?,
         None => 0,
     };
+    match b.share_sessions {
+        Some(true) => tx.execute(
+            &format!("UPDATE users SET sessions_shared_at = coalesce(sessions_shared_at, {NOW}) WHERE id = ?1"),
+            [uid],
+        )?,
+        Some(false) => tx.execute("UPDATE users SET sessions_shared_at = NULL WHERE id = ?1", [uid])?,
+        None => 0,
+    };
+    if let Some(completed) = b.onboarding_completed {
+        if completed && views::favorite_spot_id(&tx, uid)?.is_none() {
+            return Err(ApiError::bad("favorite spot required to complete onboarding"));
+        }
+        tx.execute(
+            &format!("UPDATE users SET onboarding_completed_at = CASE WHEN ?2 THEN coalesce(onboarding_completed_at, {NOW}) END WHERE id = ?1"),
+            params![uid, completed],
+        )?;
+    }
 
     let me = views::me(&tx, uid)?;
     tx.commit()?;
