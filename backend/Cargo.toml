@@ -1,0 +1,22 @@
+[package]
+name = "surf-api"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tiny_http = "0.12"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bcrypt = "0.17"
+sha2 = "0.10"
+getrandom = "0.3"
+ctrlc = { version = "3", features = ["termination"] }
+
+# Optimisé pour la taille de l'image (défi "Le dRAMe de la pénurie").
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

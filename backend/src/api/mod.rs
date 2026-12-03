@@ -1,0 +1,63 @@
+//! Routage et logique métier.
+
+mod auth;
+mod profile;
+mod sessions;
+mod social;
+mod spots;
+mod stats;
+mod validate;
+mod views;
+
+use rusqlite::Connection;
+use serde_json::json;
+
+use crate::http::{ok, ApiError, Req, Res};
+
+pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
+    let path: Vec<&str> = req.path.iter().map(String::as_str).collect();
+
+    // Routes publiques
+    match (req.method.as_str(), path.as_slice()) {
+        ("GET", ["health"]) => return ok(json!({ "ok": true })),
+        ("POST", ["auth", "register"]) => return auth::register(c, req),
+        ("POST", ["auth", "login"]) => return auth::login(c, req),
+        _ => {}
+    }
+
+    let uid = auth::authenticate(c, req)?;
+    match (req.method.as_str(), path.as_slice()) {
+        ("POST", ["auth", "logout"]) => auth::logout(c, req),
+
+        ("GET", ["me"]) => profile::get(c, uid),
+        ("PATCH", ["me"]) => profile::update(c, uid, req),
+        ("DELETE", ["me"]) => profile::delete(c, uid),
+        ("GET", ["me", "following"]) => social::following(c, uid),
+
+        ("GET", ["feed"]) => sessions::feed(c, uid, req),
+
+        ("GET", ["spots"]) => spots::list(c, req),
+        ("POST", ["spots"]) => spots::create(c, uid, req),
+        ("GET", ["spots", id]) => spots::get(c, id_of(id)?),
+
+        ("POST", ["sessions"]) => sessions::create(c, uid, req),
+        ("GET", ["sessions", id]) => sessions::get(c, uid, id_of(id)?),
+        ("PATCH", ["sessions", id]) => sessions::update(c, uid, id_of(id)?, req),
+        ("DELETE", ["sessions", id]) => sessions::delete(c, uid, id_of(id)?),
+        ("POST", ["sessions", id, "health-reports"]) => sessions::report_health(c, uid, id_of(id)?, req),
+
+        ("GET", ["users"]) => social::search(c, uid, req),
+        ("GET", ["users", id]) => social::get(c, uid, id_of(id)?),
+        ("GET", ["users", id, "sessions"]) => sessions::of_user(c, uid, id_of(id)?, req),
+        ("POST", ["users", id, "follow"]) => social::follow(c, uid, id_of(id)?),
+        ("DELETE", ["users", id, "follow"]) => social::unfollow(c, uid, id_of(id)?),
+
+        ("GET", ["stats", "spots"]) => stats::spots(c),
+
+        _ => Err(ApiError::not_found("route")),
+    }
+}
+
+fn id_of(s: &str) -> Result<i64, ApiError> {
+    s.parse().map_err(|_| ApiError::not_found("resource"))
+}

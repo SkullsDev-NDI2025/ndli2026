@@ -1,0 +1,61 @@
+# Spécifications : application et site web de suivi d'activité de surf
+
+## Objectif
+
+Collecter des données statistiques sur le surf pour une association partenaire, en particulier sur la qualité de l'eau et ses effets sur la santé des surfeurs. L'application suit un modèle proche de Strava pour favoriser l'adoption.
+
+## Contexte et périmètre
+
+- Application développée en partenariat avec l'association.
+- Lancement en France, avec une volonté de ne pas se limiter à ce pays.
+- Hébergement des données assuré par nous.
+- Design exact : à définir plus tard.
+
+## Parcours et écrans
+
+**Navigation (barre du bas)** : Feed, Log, Profil.
+
+**Feed (écran principal)** :
+1. En haut : météo actuelle dans le coin favori du surfeur.
+2. En dessous : petite carte centrée sur son spot favori, pour explorer si besoin.
+3. Ensuite : activité récente et photos de ses potes.
+
+**Log d'une session** :
+- Spot : par défaut le dernier spot loggé ou un favori.
+- Date : par défaut aujourd'hui.
+- Durée de la session.
+- Horodatage de création du log enregistré automatiquement.
+- Options : photos de la session, tag d'amis.
+- Rapport sur le spot une fois terminé : eau sale ou non, affluence, qualité des vagues.
+- Qualité de l'eau modifiable après coup, si une maladie survient après la session.
+
+**Onboarding** : flow très important.
+
+## Authentification
+
+- Connexion par e-mail ou SSO.
+
+## Données externes
+
+- Météo : Open-Meteo.
+
+## Contraintes techniques
+
+- Application web et mobile en Expo / React Native.
+- Back-end dédié, optimisé.
+- Base de données dans un conteneur Docker séparé.
+- Docker Compose obligatoire.
+- Pas de mode hors ligne pour l'instant.
+
+## Points restant à trancher
+
+- Protocole ou questionnaire de symptômes validé par l'association ?
+- Rappel de déclaration à 24/48 h après la session.
+- Rôles RGPD (responsabilité conjointe), consentement santé, accord écrit avec l'association.
+- Ce que l'association reçoit : export agrégé, tableau de bord ou API.
+- Visibilité des sessions (amis, public, privé) et retrait des métadonnées EXIF.
+- Âge minimum.
+- Cold start : amorçage du feed et base de spots initiale.
+- Stockage des photos (hors base) et modération.
+- i18n dès le départ (langues, unités, fuseaux horaires, UTC).
+- Sources de qualité de l'eau officielles, par pays.

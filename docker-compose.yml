@@ -1,0 +1,16 @@
+services:
+  api:
+    build: ./backend
+    image: surf-api:latest
+    environment:
+      DATABASE_PATH: /data/surf.db
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      # La base SQLite vit dans ce volume ; les migrations sont appliquées au démarrage.
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:
