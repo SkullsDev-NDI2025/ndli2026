@@ -1,0 +1,10 @@
+{
+  "name": "ndli2026",
+  "version": "1.0.0",
+  "description": "Site web simple pour test en local",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}
