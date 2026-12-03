@@ -2,6 +2,7 @@
 
 use rusqlite::{params, Connection};
 use serde::Deserialize;
+use serde_json::json;
 
 use super::{spots, validate, views};
 use crate::{
@@ -49,6 +50,54 @@ pub fn update(c: &mut Connection, uid: i64, req: &Req) -> Res {
     let me = views::me(&tx, uid)?;
     tx.commit()?;
     ok(me)
+}
+
+/// GET /me/stats?year=YYYY : "Ta saison" du Profil (année en cours par défaut).
+pub fn stats(c: &Connection, uid: i64, req: &Req) -> Res {
+    let year = match req.q::<i32>("year")? {
+        Some(y) => validate::int_range(y.into(), "year", 1970, 9999)?,
+        None => c.query_row("SELECT CAST(strftime('%Y', 'now') AS INTEGER)", [], |r| r.get(0))?,
+    };
+    let y = format!("{year:04}");
+
+    let (sessions, minutes, spots): (i64, i64, i64) = c.query_row(
+        "SELECT count(*), coalesce(sum(duration_min), 0), count(DISTINCT spot_id)
+         FROM surf_sessions WHERE user_id = ?1 AND substr(session_date, 1, 4) = ?2",
+        params![uid, y],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+
+    let mut by_month = [0i64; 12];
+    let mut stmt = c.prepare_cached(
+        "SELECT CAST(substr(session_date, 6, 2) AS INTEGER), count(*)
+         FROM surf_sessions WHERE user_id = ?1 AND substr(session_date, 1, 4) = ?2 GROUP BY 1",
+    )?;
+    for row in stmt.query_map(params![uid, y], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (m, n) = row?;
+        if (1..=12).contains(&m) {
+            by_month[(m - 1) as usize] = n;
+        }
+    }
+
+    let mut top_spots = Vec::new();
+    let mut stmt = c.prepare_cached(
+        "SELECT spot_id, count(*) AS n FROM surf_sessions
+         WHERE user_id = ?1 AND substr(session_date, 1, 4) = ?2
+         GROUP BY spot_id ORDER BY n DESC, max(session_date) DESC LIMIT 5",
+    )?;
+    for row in stmt.query_map(params![uid, y], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (spot_id, n) = row?;
+        top_spots.push(json!({ "spot": views::spot_or_null(c, Some(spot_id))?, "sessions": n }));
+    }
+
+    ok(json!({
+        "year": year,
+        "sessions": sessions,
+        "minutes": minutes,
+        "spots": spots,
+        "by_month": by_month,
+        "top_spots": top_spots,
+    }))
 }
 
 /// Droit à l'effacement (RGPD) : supprime le compte et, en cascade, sessions et données de santé.

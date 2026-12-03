@@ -9,7 +9,7 @@ fn main() {
     let port: u16 = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
     let workers: usize = env::var("WORKERS").ok().and_then(|w| w.parse().ok()).unwrap_or(4);
 
-    match db::open(&db_path).and_then(|mut c| db::migrate(&mut c)) {
+    match db::open(&db_path).map_err(Into::into).and_then(|mut c| db::migrate(&mut c)) {
         Ok(()) => eprintln!("database ready: {db_path}"),
         Err(e) => {
             eprintln!("database init failed ({db_path}): {e}");

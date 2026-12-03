@@ -11,6 +11,8 @@ use crate::http::{created, ok, ApiError, Req, Res};
 #[serde(deny_unknown_fields)]
 struct NewSpot {
     name: String,
+    /// Ex. "Hossegor, Landes"
+    region: Option<String>,
     country: String,
     lat: f64,
     lon: f64,
@@ -24,7 +26,7 @@ pub fn ensure_exists(c: &Connection, id: i64) -> Result<(), ApiError> {
 }
 
 /// GET /spots?q=&lat=&lon=&limit=
-/// Filtre par nom (insensible à la casse et aux accents), trie par distance si lat/lon fournis.
+/// Filtre par nom ou région (insensible à la casse et aux accents), trie par distance si lat/lon fournis.
 /// Le filtrage se fait en mémoire : suffisant tant que la base compte quelques milliers de spots.
 pub fn list(c: &Connection, req: &Req) -> Res {
     let needle = req.query.get("q").map(|q| fold(q.trim())).filter(|q| !q.is_empty());
@@ -34,30 +36,42 @@ pub fn list(c: &Connection, req: &Req) -> Res {
     let origin = lat.zip(lon);
     let limit = req.q::<usize>("limit")?.unwrap_or(50).clamp(1, 100);
 
-    let mut stmt = c.prepare_cached("SELECT id, name, country, lat, lon FROM spots")?;
+    let mut stmt = c.prepare_cached("SELECT id, name, region, country, lat, lon FROM spots")?;
     let rows = stmt.query_map([], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?))
+        Ok(Spot {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            region: r.get(2)?,
+            country: r.get(3)?,
+            lat: r.get(4)?,
+            lon: r.get(5)?,
+        })
     })?;
 
     let mut hits = Vec::new();
     for row in rows {
-        let (id, name, country, slat, slon) = row?;
-        if needle.as_ref().is_some_and(|n| !fold(&name).contains(n.as_str())) {
-            continue;
+        let s = row?;
+        if let Some(n) = &needle {
+            let haystack = fold(&format!("{} {}", s.name, s.region.as_deref().unwrap_or("")));
+            if !haystack.contains(n.as_str()) {
+                continue;
+            }
         }
-        let dist = origin.map(|(la, lo)| haversine_km(la, lo, slat, slon));
-        hits.push((dist, name, id, country, slat, slon));
+        let dist = origin.map(|(la, lo)| haversine_km(la, lo, s.lat, s.lon));
+        hits.push((dist, s));
     }
     hits.sort_by(|a, b| match (a.0, b.0) {
         (Some(x), Some(y)) => x.total_cmp(&y),
-        _ => a.1.cmp(&b.1),
+        _ => a.1.name.cmp(&b.1.name),
     });
 
     let out: Vec<Value> = hits
         .into_iter()
         .take(limit)
-        .map(|(dist, name, id, country, lat, lon)| {
-            let mut v = json!({ "id": id, "name": name, "country": country, "lat": lat, "lon": lon });
+        .map(|(dist, s)| {
+            let mut v = json!({
+                "id": s.id, "name": s.name, "region": s.region, "country": s.country, "lat": s.lat, "lon": s.lon,
+            });
             if let Some(d) = dist {
                 v["distance_km"] = json!((d * 10.0).round() / 10.0);
             }
@@ -67,21 +81,27 @@ pub fn list(c: &Connection, req: &Req) -> Res {
     ok(Value::Array(out))
 }
 
-/// Fiche spot + conditions remontées par les surfeurs sur les 7 derniers jours.
+/// Fiche spot + avis des surfeurs sur les 7 derniers jours.
+/// La qualité de l'eau n'y figure pas : elle n'est publiée qu'agrégée, pour l'association.
 pub fn get(c: &Connection, id: i64) -> Res {
     let mut v = views::spot(c, id)?.ok_or_else(|| ApiError::not_found("spot"))?;
     v["last_7_days"] = c.query_row(
-        "SELECT count(*), count(*) FILTER (WHERE water_dirty = 1),
-                round(avg(wave_quality), 1), round(avg(crowd), 1)
+        "SELECT count(*), round(avg(wave_quality), 1),
+                count(*) FILTER (WHERE crowd = 'calm'),
+                count(*) FILTER (WHERE crowd = 'ok'),
+                count(*) FILTER (WHERE crowd = 'crowded')
          FROM surf_sessions
          WHERE spot_id = ?1 AND session_date >= date('now', '-7 days')",
         [id],
         |r| {
             Ok(json!({
                 "sessions": r.get::<_, i64>(0)?,
-                "dirty_water_reports": r.get::<_, i64>(1)?,
-                "avg_wave_quality": r.get::<_, Option<f64>>(2)?,
-                "avg_crowd": r.get::<_, Option<f64>>(3)?,
+                "avg_wave_quality": r.get::<_, Option<f64>>(1)?,
+                "crowd": {
+                    "calm": r.get::<_, i64>(2)?,
+                    "ok": r.get::<_, i64>(3)?,
+                    "crowded": r.get::<_, i64>(4)?,
+                },
             }))
         },
     )?;
@@ -91,6 +111,7 @@ pub fn get(c: &Connection, id: i64) -> Res {
 pub fn create(c: &mut Connection, uid: i64, req: &Req) -> Res {
     let b: NewSpot = req.json()?;
     let name = validate::text(&b.name, "name", 1, 100)?;
+    let region = validate::opt_text(b.region, "region", 100)?;
     let country = b.country.trim().to_ascii_uppercase();
     validate::ensure(
         country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase()),
@@ -100,10 +121,19 @@ pub fn create(c: &mut Connection, uid: i64, req: &Req) -> Res {
     validate::ensure((-180.0..=180.0).contains(&b.lon), "lon must be between -180 and 180")?;
 
     c.execute(
-        "INSERT INTO spots (name, country, lat, lon, created_by) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![name, country, b.lat, b.lon, uid],
+        "INSERT INTO spots (name, region, country, lat, lon, created_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![name, region, country, b.lat, b.lon, uid],
     )?;
     created(views::spot(c, c.last_insert_rowid())?.ok_or_else(ApiError::internal)?)
+}
+
+struct Spot {
+    id: i64,
+    name: String,
+    region: Option<String>,
+    country: String,
+    lat: f64,
+    lon: f64,
 }
 
 fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {

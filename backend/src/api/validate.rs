@@ -71,6 +71,19 @@ pub fn date(c: &Connection, s: &str, field: &str) -> Result<String, ApiError> {
     Ok(s.to_owned())
 }
 
+/// Heure "HH:MM" (00:00 à 23:59).
+pub fn time(s: &str) -> Result<String, ApiError> {
+    let b = s.as_bytes();
+    // Chiffres vérifiés AVANT de découper la chaîne (un découpage hors frontière de caractère panique).
+    let valid = b.len() == 5
+        && b[2] == b':'
+        && [b[0], b[1], b[3], b[4]].iter().all(u8::is_ascii_digit)
+        && s[..2].parse::<u8>().is_ok_and(|h| h < 24)
+        && s[3..].parse::<u8>().is_ok_and(|m| m < 60);
+    ensure(valid, "start_time must be HH:MM")?;
+    Ok(s.to_owned())
+}
+
 pub fn today(c: &Connection) -> Result<String, ApiError> {
     Ok(c.query_row("SELECT date('now')", [], |r| r.get(0))?)
 }

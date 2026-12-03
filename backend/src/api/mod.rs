@@ -2,6 +2,7 @@
 
 mod auth;
 mod profile;
+mod reactions;
 mod sessions;
 mod social;
 mod spots;
@@ -33,6 +34,9 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("PATCH", ["me"]) => profile::update(c, uid, req),
         ("DELETE", ["me"]) => profile::delete(c, uid),
         ("GET", ["me", "following"]) => social::following(c, uid),
+        ("GET", ["me", "stats"]) => profile::stats(c, uid, req),
+        ("GET", ["me", "sessions"]) => sessions::of_user(c, uid, uid, req),
+        ("GET", ["me", "health-checks"]) => sessions::pending_health_checks(c, uid),
 
         ("GET", ["feed"]) => sessions::feed(c, uid, req),
 
@@ -44,7 +48,13 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("GET", ["sessions", id]) => sessions::get(c, uid, id_of(id)?),
         ("PATCH", ["sessions", id]) => sessions::update(c, uid, id_of(id)?, req),
         ("DELETE", ["sessions", id]) => sessions::delete(c, uid, id_of(id)?),
+        ("POST", ["sessions", id, "health-check"]) => sessions::health_check(c, uid, id_of(id)?, req),
         ("POST", ["sessions", id, "health-reports"]) => sessions::report_health(c, uid, id_of(id)?, req),
+        ("POST", ["sessions", id, "shaka"]) => reactions::shaka(c, uid, id_of(id)?),
+        ("DELETE", ["sessions", id, "shaka"]) => reactions::unshaka(c, uid, id_of(id)?),
+        ("GET", ["sessions", id, "comments"]) => reactions::list(c, uid, id_of(id)?),
+        ("POST", ["sessions", id, "comments"]) => reactions::create(c, uid, id_of(id)?, req),
+        ("DELETE", ["comments", id]) => reactions::delete(c, uid, id_of(id)?),
 
         ("GET", ["users"]) => social::search(c, uid, req),
         ("GET", ["users", id]) => social::get(c, uid, id_of(id)?),

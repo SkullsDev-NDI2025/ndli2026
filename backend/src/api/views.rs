@@ -1,7 +1,7 @@
 //! Représentations JSON renvoyées par l'API, et règles de visibilité.
 
-use rusqlite::{Connection, OptionalExtension, Result};
-use serde_json::{json, Value};
+use rusqlite::{Connection, OptionalExtension, Result, Row};
+use serde_json::{json, Map, Value};
 
 /// Prédicat SQL : le viewer (?1) peut voir la session `s`.
 /// Propriétaire, session publique, session "friends" entre amis (suivi mutuel), ou viewer tagué.
@@ -11,6 +11,17 @@ pub const VISIBLE: &str = "(s.user_id = ?1
         AND EXISTS (SELECT 1 FROM follows WHERE follower_id = ?1 AND followee_id = s.user_id)
         AND EXISTS (SELECT 1 FROM follows WHERE follower_id = s.user_id AND followee_id = ?1))
     OR EXISTS (SELECT 1 FROM session_tags t WHERE t.session_id = s.id AND t.user_id = ?1))";
+
+/// Colonnes des conditions relevées pendant la session (même nom côté JSON).
+pub const CONDITIONS: [&str; 7] = [
+    "swell_height_m",
+    "swell_period_s",
+    "swell_direction_deg",
+    "wind_speed_kmh",
+    "wind_direction_deg",
+    "water_temp_c",
+    "air_temp_c",
+];
 
 pub fn can_see(c: &Connection, viewer: i64, sid: i64) -> Result<bool> {
     let sql = format!("SELECT EXISTS (SELECT 1 FROM surf_sessions s WHERE s.id = ?2 AND {VISIBLE})");
@@ -26,20 +37,21 @@ pub fn are_friends(c: &Connection, a: i64, b: i64) -> Result<bool> {
 }
 
 pub fn spot(c: &Connection, id: i64) -> Result<Option<Value>> {
-    c.prepare_cached("SELECT name, country, lat, lon FROM spots WHERE id = ?1")?
+    c.prepare_cached("SELECT name, region, country, lat, lon FROM spots WHERE id = ?1")?
         .query_row([id], |r| {
             Ok(json!({
                 "id": id,
                 "name": r.get::<_, String>(0)?,
-                "country": r.get::<_, String>(1)?,
-                "lat": r.get::<_, f64>(2)?,
-                "lon": r.get::<_, f64>(3)?,
+                "region": r.get::<_, Option<String>>(1)?,
+                "country": r.get::<_, String>(2)?,
+                "lat": r.get::<_, f64>(3)?,
+                "lon": r.get::<_, f64>(4)?,
             }))
         })
         .optional()
 }
 
-fn spot_or_null(c: &Connection, id: Option<i64>) -> Result<Value> {
+pub fn spot_or_null(c: &Connection, id: Option<i64>) -> Result<Value> {
     Ok(match id {
         Some(id) => spot(c, id)?.unwrap_or(Value::Null),
         None => Value::Null,
@@ -94,40 +106,67 @@ pub fn user(c: &Connection, uid: i64, viewer: i64) -> Result<Option<Value>> {
     .optional()
 }
 
+/// Shakas d'une session : total, celui du viewer, les 3 plus récents (pour "Tom, Inès et Hugo").
+pub fn shakas(c: &Connection, sid: i64, viewer: i64) -> Result<Value> {
+    let (count, mine): (i64, bool) = c
+        .prepare_cached("SELECT count(*), coalesce(max(user_id = ?2), 0) FROM shakas WHERE session_id = ?1")?
+        .query_row([sid, viewer], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let recent: Vec<Value> = c
+        .prepare_cached(
+            "SELECT u.id, u.display_name FROM shakas k JOIN users u ON u.id = k.user_id
+             WHERE k.session_id = ?1 ORDER BY k.created_at DESC LIMIT 3",
+        )?
+        .query_map([sid], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "display_name": r.get::<_, String>(1)? })))?
+        .collect::<Result<_>>()?;
+    Ok(json!({ "count": count, "mine": mine, "recent": recent }))
+}
+
+fn conditions(r: &Row) -> Result<Value> {
+    let mut m = Map::new();
+    let mut any = false;
+    for k in CONDITIONS {
+        let v: Option<f64> = r.get(k)?;
+        any |= v.is_some();
+        m.insert(k.into(), json!(v));
+    }
+    Ok(if any { Value::Object(m) } else { Value::Null })
+}
+
 /// Session vue par `viewer` (ne vérifie PAS la visibilité : voir `can_see`).
-/// Les données de santé ne sont incluses que pour le propriétaire.
+/// Qualité de l'eau et santé ne sont incluses que pour le propriétaire.
 pub fn session(c: &Connection, sid: i64, viewer: i64) -> Result<Option<Value>> {
     let row = c
         .prepare_cached(
-            "SELECT s.user_id, u.display_name, s.spot_id, s.session_date, s.duration_min, s.water_dirty,
-                    s.crowd, s.wave_quality, s.notes, s.visibility, s.water_dirty_revised_at,
-                    s.created_at, s.updated_at
-             FROM surf_sessions s JOIN users u ON u.id = s.user_id
-             WHERE s.id = ?1",
+            "SELECT s.*, u.display_name AS user_name
+             FROM surf_sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?1",
         )?
         .query_row([sid], |r| {
-            let owner: i64 = r.get(0)?;
-            Ok((
-                owner,
-                r.get::<_, i64>(2)?,
-                r.get::<_, Option<String>>(10)?,
-                json!({
-                    "id": sid,
-                    "user": { "id": owner, "display_name": r.get::<_, String>(1)? },
-                    "session_date": r.get::<_, String>(3)?,
-                    "duration_min": r.get::<_, i64>(4)?,
-                    "water_dirty": r.get::<_, Option<bool>>(5)?,
-                    "crowd": r.get::<_, Option<i64>>(6)?,
-                    "wave_quality": r.get::<_, Option<i64>>(7)?,
-                    "notes": r.get::<_, Option<String>>(8)?,
-                    "visibility": r.get::<_, String>(9)?,
-                    "created_at": r.get::<_, String>(11)?,
-                    "updated_at": r.get::<_, String>(12)?,
-                }),
-            ))
+            let owner: i64 = r.get("user_id")?;
+            let mut v = json!({
+                "id": sid,
+                "user": { "id": owner, "display_name": r.get::<_, String>("user_name")? },
+                "title": r.get::<_, Option<String>>("title")?,
+                "session_date": r.get::<_, String>("session_date")?,
+                "start_time": r.get::<_, Option<String>>("start_time")?,
+                "duration_min": r.get::<_, i64>("duration_min")?,
+                "notes": r.get::<_, Option<String>>("notes")?,
+                "crowd": r.get::<_, Option<String>>("crowd")?,
+                "wave_quality": r.get::<_, Option<i64>>("wave_quality")?,
+                "conditions": conditions(r)?,
+                "visibility": r.get::<_, String>("visibility")?,
+                "created_at": r.get::<_, String>("created_at")?,
+                "updated_at": r.get::<_, String>("updated_at")?,
+            });
+            if owner == viewer {
+                v["water_dirty"] = json!(r.get::<_, Option<bool>>("water_dirty")?);
+                v["water_dirty_revised_at"] = json!(r.get::<_, Option<String>>("water_dirty_revised_at")?);
+                v["health_status"] = json!(r.get::<_, Option<String>>("health_status")?);
+                v["health_checked_at"] = json!(r.get::<_, Option<String>>("health_checked_at")?);
+            }
+            Ok((owner, r.get::<_, i64>("spot_id")?, v))
         })
         .optional()?;
-    let Some((owner, spot_id, revised_at, mut v)) = row else { return Ok(None) };
+    let Some((owner, spot_id, mut v)) = row else { return Ok(None) };
 
     v["spot"] = spot_or_null(c, Some(spot_id))?;
     v["tagged"] = Value::Array(
@@ -135,14 +174,15 @@ pub fn session(c: &Connection, sid: i64, viewer: i64) -> Result<Option<Value>> {
             "SELECT u.id, u.display_name FROM session_tags t JOIN users u ON u.id = t.user_id
              WHERE t.session_id = ?1 ORDER BY u.display_name",
         )?
-        .query_map([sid], |r| {
-            Ok(json!({ "id": r.get::<_, i64>(0)?, "display_name": r.get::<_, String>(1)? }))
-        })?
+        .query_map([sid], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "display_name": r.get::<_, String>(1)? })))?
         .collect::<Result<_>>()?,
     );
+    v["shakas"] = shakas(c, sid, viewer)?;
+    v["comment_count"] = json!(c
+        .prepare_cached("SELECT count(*) FROM comments WHERE session_id = ?1")?
+        .query_row([sid], |r| r.get::<_, i64>(0))?);
 
     if owner == viewer {
-        v["water_dirty_revised_at"] = json!(revised_at);
         v["health_reports"] = Value::Array(
             c.prepare_cached(
                 "SELECT id, symptoms, onset_date, notes, created_at FROM health_reports
