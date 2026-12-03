@@ -42,5 +42,8 @@ example
 /ios
 /android
 
-# Surcharges propres à chaque machine (ex. IP du Mac en Wi-Fi)
+# Variables d’environnement : seul .env.development est versionné.
+# .env (surcharges de ta machine), .env.preview et .env.production restent locaux.
 .env
+.env.preview
+.env.production
