@@ -1,0 +1,29 @@
+services:
+  api:
+    # Image publiée par .github/workflows/build.yaml (tags : latest, main, X.Y.Z, X.Y).
+    image: ghcr.io/skullsdev-ndi2025/ndli2026:${IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      DATABASE_PATH: /data/surf.db
+      PORT: "8080"
+      WORKERS: ${WORKERS:-4}
+    ports:
+      # Écoute en local uniquement par défaut : à exposer derrière un reverse proxy (TLS).
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    # Image scratch : seul /data (volume) a besoin d'être inscriptible.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  data:
