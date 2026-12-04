@@ -15,6 +15,7 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/build-web.yaml"
+  workflow_dispatch:
 
 permissions:
   contents: read
