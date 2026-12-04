@@ -350,14 +350,16 @@ fn totals(c: &Connection) -> rusqlite::Result<Totals> {
 
 /// Session publique, vue par un anonyme (jamais de qualité de l'eau ni de santé).
 fn public_session(c: &Connection, sid: i64) -> Result<Value, ApiError> {
-    views::session(c, sid, 0)?
-        .filter(|s| s["visibility"] == "public")
-        .ok_or_else(|| ApiError::not_found("session"))
+    if !views::is_public(c, sid)? {
+        return Err(ApiError::not_found("session"));
+    }
+    views::session(c, sid, 0)?.ok_or_else(|| ApiError::not_found("session"))
 }
 
 fn public_sessions(c: &Connection, sql_filter: &str, arg: i64, limit: i64) -> Result<Vec<Value>, ApiError> {
     let sql = format!(
-        "SELECT id FROM surf_sessions WHERE visibility = 'public' AND {sql_filter} ORDER BY id DESC LIMIT ?2"
+        "SELECT s.id FROM surf_sessions s WHERE {} AND {sql_filter} ORDER BY s.id DESC LIMIT ?2",
+        views::PUBLIC
     );
     let ids: Vec<i64> =
         c.prepare_cached(&sql)?.query_map(params![arg, limit], |r| r.get(0))?.collect::<Result<_, _>>()?;
@@ -367,7 +369,7 @@ fn public_sessions(c: &Connection, sql_filter: &str, arg: i64, limit: i64) -> Re
 /// Identifiants réels à proposer dans les exemples.
 fn example_ids(c: &Connection) -> (Option<i64>, Option<i64>) {
     let session = c
-        .query_row("SELECT max(id) FROM surf_sessions WHERE visibility = 'public'", [], |r| r.get(0))
+        .query_row(&format!("SELECT max(s.id) FROM surf_sessions s WHERE {}", views::PUBLIC), [], |r| r.get(0))
         .ok()
         .flatten();
     let spot = c
@@ -526,13 +528,13 @@ fn card(p: &mut Page, s: &Value) {
 
 fn feed(c: &Connection, before: Option<i64>) -> Out {
     const PAGE: i64 = 5;
-    let list = public_sessions(c, "id < ?1", before.unwrap_or(i64::MAX), PAGE)?;
+    let list = public_sessions(c, "s.id < ?1", before.unwrap_or(i64::MAX), PAGE)?;
     let mut p = Page::new("/feed");
     p.section("SESSIONS PUBLIQUES RÉCENTES");
     if list.is_empty() {
         p.blank();
         p.line("Pas encore de session publique ici.");
-        p.line(&dim("Dans l'app, choisis la visibilité « public » en loggant ta session."));
+        p.line(&dim("Active « Profil public » dans les réglages du profil de l'app."));
     }
     for (i, s) in list.iter().enumerate() {
         p.blank();
@@ -821,7 +823,7 @@ fn spot(c: &Connection, id: i64) -> Out {
         ));
     }
 
-    let recent = public_sessions(c, "spot_id = ?1", id, 3)?;
+    let recent = public_sessions(c, "s.spot_id = ?1", id, 3)?;
     p.section("SESSIONS PUBLIQUES ICI");
     if recent.is_empty() {
         p.line(&dim("Aucune pour l'instant. Sois le premier à la logger !"));
@@ -958,7 +960,12 @@ mod tests {
              INSERT INTO users (id, email, password_hash, display_name, sessions_shared_at)
              SELECT v, v || '@ex.test', 'x', 'Surfeur ' || v, '2026-01-01' FROM n;
              INSERT INTO surf_sessions (user_id, spot_id, session_date, duration_min, water_dirty, health_status)
-             SELECT id, 15, date('now'), 60, id % 2, 'ok' FROM users WHERE id >= 10;",
+             SELECT id, 15, date('now'), 60, id % 2, 'ok' FROM users WHERE id >= 10;
+             INSERT INTO users (id, email, password_hash, display_name, public_profile_at)
+             VALUES (20, 'pub@ex.test', 'x', 'Tom Public', '2026-01-01');
+             INSERT INTO surf_sessions (id, user_id, spot_id, session_date, duration_min) VALUES (30, 20, 1, date('now'), 50);
+             INSERT INTO surf_sessions (id, user_id, spot_id, session_date, duration_min, visibility)
+             VALUES (31, 20, 1, date('now'), 50, 'private');",
         )
         .unwrap();
         c
@@ -997,6 +1004,11 @@ mod tests {
             assert_80_columns(&s);
         }
         assert!(get(&mut c, "GET", "/").anim);
+        assert_eq!(get(&mut c, "GET", "/sessions/30").status, 200, "public account: sessions visible to guests");
+        assert_eq!(get(&mut c, "GET", "/sessions/31").status, 404, "private session of a public account");
+        assert!(get(&mut c, "GET", "/feed").text.contains("Tom Public"));
+        c.execute("UPDATE users SET public_profile_at = NULL WHERE id = 20", []).unwrap();
+        assert_eq!(get(&mut c, "GET", "/sessions/30").status, 404, "account made private again");
         assert!(get(&mut c, "GET", "/stats").text.contains("SYMPTÔMES"), "k-anonymous rows are listed");
         assert!(!get(&mut c, "GET", "/?anim=0").anim);
         assert_eq!(get(&mut c, "GET", "/sessions/2").status, 404, "private sessions stay hidden");

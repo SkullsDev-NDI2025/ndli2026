@@ -1,26 +1,26 @@
 /**
  * Client HTTP de l’API. Toutes les routes sont décrites dans backend/api.md.
  */
+import { apiErrorMessage } from '@/lib/api-errors';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { apiErrorMessage } from '@/lib/api-errors';
 
 import type {
-  AuthResponse,
-  Comment,
-  Me,
-  McpAccess,
-  McpAction,
-  MyStats,
-  NewSession,
-  NotificationsPage,
-  Session,
-  SessionPatch,
-  Shakas,
-  Spot,
-  SpotDetail,
-  Symptom,
-  User,
+    AuthResponse,
+    Comment,
+    McpAccess,
+    McpAction,
+    Me,
+    MyStats,
+    NewSession,
+    NotificationsPage,
+    Session,
+    SessionPatch,
+    Shakas,
+    Spot,
+    SpotDetail,
+    Symptom,
+    User,
 } from './types';
 
 /**
@@ -124,7 +124,7 @@ export const api = {
   approveMcpAction: (id: string) => post<McpAction>(`/me/mcp-actions/${encodeURIComponent(id)}/approve`),
 
   me: () => get<Me>('/me'),
-  updateMe: (b: { display_name?: string; favorite_spot_id?: number | null; health_consent?: boolean; share_sessions?: boolean; onboarding_completed?: boolean }) =>
+  updateMe: (b: { display_name?: string; favorite_spot_id?: number | null; health_consent?: boolean; share_sessions?: boolean; public_profile?: boolean; onboarding_completed?: boolean }) =>
     patch<Me>('/me', b),
   following: () => get<User[]>('/me/following'),
   myStats: (year?: number) => get<MyStats>(`/me/stats${qs({ year })}`),

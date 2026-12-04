@@ -77,6 +77,21 @@ export default function Profile() {
     catch (e) { setError((e as Error).message); }
   };
 
+  const togglePublic = async () => {
+    const run = async () => {
+      setError(null);
+      try { setMe(await api.updateMe({ public_profile: !me.public_profile })); }
+      catch (e) { setError((e as Error).message); }
+    };
+    if (me.public_profile) return run();
+    const msg = 'Tes sessions seront visibles par tout le monde, même sans compte. Ta santé et la qualité de l’eau restent privées.';
+    if (Platform.OS === 'web') return globalThis.confirm?.(msg) && run();
+    Alert.alert('Rendre ton profil public ?', msg, [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Rendre public', onPress: run },
+    ]);
+  };
+
   return (
     <Screen
       edges={['top']}
@@ -208,6 +223,7 @@ export default function Profile() {
             <Row icon="lock" label="Connecter une IA" onPress={() => { setSettings(false); router.push('/mcp-access'); }} border />
             <Row icon="shield" label="Suivi santé après les sessions" value={me.health_consent ? 'Activé' : 'Désactivé'} onPress={toggleConsent} border />
             <Row icon="waves" label="Partage avec l’association" value={me.share_sessions ? 'Activé' : 'Désactivé'} onPress={toggleSharing} border />
+            <Row icon="shaka" label="Profil public" value={me.public_profile ? 'Activé' : 'Désactivé'} onPress={togglePublic} border />
             <Row icon="logout" label="Se déconnecter" onPress={() => {
               setError(null);
               void signOut().catch((e: Error) => setError(e.message));

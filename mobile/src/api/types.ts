@@ -33,6 +33,8 @@ export type Me = {
   last_spot: Spot | null;
   health_consent: boolean;
   share_sessions: boolean;
+  /** Sessions visibles de tous, même sans compte (sauf celles en `private`). */
+  public_profile: boolean;
   onboarding_completed: boolean;
   created_at: string;
 };

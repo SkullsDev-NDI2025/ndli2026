@@ -19,6 +19,7 @@ struct UpdateMe {
     favorite_spot_id: Option<Option<i64>>,
     health_consent: Option<bool>,
     share_sessions: Option<bool>,
+    public_profile: Option<bool>,
     onboarding_completed: Option<bool>,
 }
 
@@ -56,6 +57,12 @@ pub fn update(c: &mut Connection, uid: i64, req: &Req) -> Res {
         Some(false) => tx.execute("UPDATE users SET sessions_shared_at = NULL WHERE id = ?1", [uid])?,
         None => 0,
     };
+    if let Some(public) = b.public_profile {
+        tx.execute(
+            &format!("UPDATE users SET public_profile_at = CASE WHEN ?2 THEN coalesce(public_profile_at, {NOW}) END WHERE id = ?1"),
+            params![uid, public],
+        )?;
+    }
     if let Some(completed) = b.onboarding_completed {
         if completed && views::favorite_spot_id(&tx, uid)?.is_none() {
             return Err(ApiError::bad("favorite spot required to complete onboarding"));

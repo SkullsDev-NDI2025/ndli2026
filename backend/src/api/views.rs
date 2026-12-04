@@ -3,14 +3,37 @@
 use rusqlite::{Connection, OptionalExtension, Result, Row};
 use serde_json::{json, Map, Value};
 
+/// Fragment SQL : la session `s` est visible de tous, même sans compte.
+/// Session `public`, ou session `friends` d'un compte public. Une session `private` ne l'est jamais.
+macro_rules! public_sql {
+    () => {
+        "(s.visibility = 'public'
+          OR (s.visibility = 'friends'
+              AND EXISTS (SELECT 1 FROM users pu WHERE pu.id = s.user_id AND pu.public_profile_at IS NOT NULL)))"
+    };
+}
+
+/// Prédicat SQL : la session `s` est visible sans compte (version terminal).
+pub const PUBLIC: &str = public_sql!();
+
 /// Prédicat SQL : le viewer (?1) peut voir la session `s`.
-/// Propriétaire, session publique, session "friends" entre amis (suivi mutuel), ou viewer tagué.
-pub const VISIBLE: &str = "(s.user_id = ?1
-    OR s.visibility = 'public'
+/// Propriétaire, session publique (ou d'un compte public), session "friends" entre amis
+/// (suivi mutuel), ou viewer tagué.
+pub const VISIBLE: &str = concat!(
+    "(s.user_id = ?1
+    OR ",
+    public_sql!(),
+    "
     OR (s.visibility = 'friends'
         AND EXISTS (SELECT 1 FROM follows WHERE follower_id = ?1 AND followee_id = s.user_id)
         AND EXISTS (SELECT 1 FROM follows WHERE follower_id = s.user_id AND followee_id = ?1))
-    OR EXISTS (SELECT 1 FROM session_tags t WHERE t.session_id = s.id AND t.user_id = ?1))";
+    OR EXISTS (SELECT 1 FROM session_tags t WHERE t.session_id = s.id AND t.user_id = ?1))"
+);
+
+pub fn is_public(c: &Connection, sid: i64) -> Result<bool> {
+    let sql = format!("SELECT EXISTS (SELECT 1 FROM surf_sessions s WHERE s.id = ?1 AND {PUBLIC})");
+    c.prepare_cached(&sql)?.query_row([sid], |r| r.get(0))
+}
 
 /// Colonnes des conditions relevées pendant la session (même nom côté JSON).
 pub const CONDITIONS: [&str; 7] = [
@@ -78,10 +101,11 @@ pub fn me(c: &Connection, uid: i64) -> Result<Value> {
             [uid],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )?;
-    let (share_sessions, onboarding_completed): (bool, bool) = c.query_row(
-        "SELECT sessions_shared_at IS NOT NULL, onboarding_completed_at IS NOT NULL FROM users WHERE id = ?1",
+    let (share_sessions, onboarding_completed, public_profile): (bool, bool, bool) = c.query_row(
+        "SELECT sessions_shared_at IS NOT NULL, onboarding_completed_at IS NOT NULL, public_profile_at IS NOT NULL
+         FROM users WHERE id = ?1",
         [uid],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     Ok(json!({
         "id": uid,
@@ -91,6 +115,7 @@ pub fn me(c: &Connection, uid: i64) -> Result<Value> {
         "last_spot": spot_or_null(c, last_spot_id(c, uid)?)?,
         "health_consent": consent.is_some(),
         "share_sessions": share_sessions,
+        "public_profile": public_profile,
         "onboarding_completed": onboarding_completed,
         "created_at": created,
     }))

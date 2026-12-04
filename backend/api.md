@@ -106,10 +106,11 @@ Deux utilisateurs sont **amis** quand ils se suivent mutuellement. Un viewer voi
 
 - c'est la sienne ;
 - elle est `public` ;
+- elle est `friends` et son auteur a un **profil public** (`public_profile`) ;
 - elle est `friends` et il est ami avec son auteur ;
 - il y est tagué.
 
-Une session `private` n'est visible que de son auteur (et des personnes taguées).
+Une session `private` n'est visible que de son auteur (et des personnes taguées). Les deux premières règles valent aussi sans compte, dans la [version terminal](#version-terminal-curl).
 
 **Champs réservés au propriétaire :** `water_dirty`, `water_dirty_revised_at`, `health_status`, `health_checked_at` et `health_reports` n'apparaissent que dans les réponses destinées à l'auteur de la session. Ils sont absents pour tous les autres.
 
@@ -135,6 +136,7 @@ Profil complet de l'utilisateur connecté.
   "last_spot": { "...": "Spot du dernier log, ou null" },
   "health_consent": true,
   "share_sessions": false,
+  "public_profile": false,
   "onboarding_completed": true,
   "created_at": "2026-12-03T21:06:39.759Z"
 }
@@ -377,6 +379,7 @@ Renvoie [Me](#me).
 | `favorite_spot_id` | _effaçable_ : `null` retire le spot favori. `400` si le spot n'existe pas. |
 | `health_consent`   | `true` donne le consentement, `false` le retire                            |
 | `share_sessions` | Partage des sessions dans les statistiques anonymes de l’association. Indépendant de `health_consent`, désactivé par défaut ; `false` retire les sessions des agrégats. |
+| `public_profile` | Profil public : ses sessions `friends` deviennent visibles de tous, même sans compte. Désactivé par défaut. Sans lien avec `share_sessions`. |
 | `onboarding_completed` | `true` termine l’onboarding, à condition d’avoir un spot favori. Le choix de partage peut rester `false`. |
 
 Renvoie Me.
@@ -697,8 +700,8 @@ Le site répond en texte de 80 colonnes (UTF-8, couleurs ANSI) aux clients en li
 |---|---|
 | `GET /` | Accueil : animation (surfeur), puis nom, propos et commandes. `?anim=0` coupe l'animation |
 | `GET /welcome` | Pourquoi Laut (écran d'onboarding) |
-| `GET /feed?before=<id>` | Sessions `public` récentes |
-| `GET /sessions/:id` | Session `public` (404 sinon) |
+| `GET /feed?before=<id>` | Sessions publiques récentes (`public`, ou d'un profil public) |
+| `GET /sessions/:id` | Session publique (404 sinon) |
 | `POST /sessions/:id/shaka` | Shaka anonyme, compté dans l'app. Un par minute, par session et par adresse IP (429 sinon) |
 | `GET /spots?q=` · `GET /spots/:id` | Spots, fiche spot sur 7 jours |
 | `GET /stats` | Agrégats k-anonymes de `GET /stats/spots` |
@@ -718,12 +721,18 @@ if ($tty) { rewrite ^ /__tty$uri last; }
 
 location /__tty/ {
     internal;
-    proxy_pass http://<backend>:8080/tty/;
+    # Résolution à la requête : un backend injoignable au démarrage ne fait pas tomber tout l'hôte.
+    resolver 127.0.0.11 valid=30s;
+    set $tty_backend http://<backend>:8080;
+    rewrite ^/__tty/(.*)$ /tty/$1 break;
+    proxy_pass $tty_backend;
     proxy_buffering off;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
 }
 ```
+
+`<backend>` est le même nom d'hôte (ou la même IP) que dans l'hôte proxy de l'API. `127.0.0.11` est le DNS interne de Docker ; si le proxy ne tourne pas dans Docker, mettre une IP à la place du nom et retirer `resolver`.
 
 Derrière Cloudflare, le backend lit l'adresse du client dans `CF-Connecting-IP` (sinon `X-Real-IP`).
 
