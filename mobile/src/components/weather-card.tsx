@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Spot } from '@/api/types';
-import { clock, compass, decimal } from '@/lib/format';
-import { getWeather, SKY_IMAGES, wetsuit, type Weather } from '@/lib/weather';
+import { clock, compass, decimal, shortCompass } from '@/lib/format';
+import { getWeather, SHORE_LABEL, SKY_IMAGES, wetsuit, type Weather } from '@/lib/weather';
 import { colors, fonts, radius, shadowCard } from '@/theme';
 
 import { Icon } from './icon';
@@ -43,7 +43,7 @@ export function WeatherCard({ spot, link = true }: { spot: Spot; link?: boolean 
       <Image source={SKY_IMAGES[w?.sky ?? 'soleil']} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" />
       <View style={styles.chips}>
         <Text style={[styles.chip, styles.chipStrong]}>{w ? w.skyLabel : error ? 'Météo indisponible' : 'Chargement…'}</Text>
-        {w && <Text style={styles.chip}>Mis à jour à {clock(w.updatedAt)}</Text>}
+        {w && <Text style={styles.chip}>Coef. {w.tideCoefficient} · MAJ {clock(w.updatedAt)}</Text>}
       </View>
 
       <View style={[styles.glass]}>
@@ -71,7 +71,7 @@ export function WeatherCard({ spot, link = true }: { spot: Spot; link?: boolean 
               </View>
             </View>
             <View style={styles.grid}>
-              <Metric label="Vent" value={w.windSpeed != null ? `${Math.round(w.windSpeed)} km/h` : '–'} note={w.windDirection != null ? compass(w.windDirection) : ''} />
+              <Metric label="Vent" value={w.windSpeed != null ? `${Math.round(w.windSpeed)} km/h` : '–'} note={w.windDirection == null ? '' : w.windShore ? `${shortCompass(w.windDirection)} · ${SHORE_LABEL[w.windShore]}` : compass(w.windDirection)} />
               <Metric label="Eau" value={w.waterTemp != null ? `${Math.round(w.waterTemp)} °C` : '–'} note={w.waterTemp != null ? wetsuit(w.waterTemp) : ''} />
               <Metric label="Air" value={w.airTemp != null ? `${Math.round(w.airTemp)} °C` : '–'} note={w.airNote} />
             </View>

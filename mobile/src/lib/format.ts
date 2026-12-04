@@ -112,3 +112,8 @@ const DIRS = ['Nord', 'Nord-nord-est', 'Nord-est', 'Est-nord-est', 'Est', 'Est-s
 export function compass(deg: number) {
   return DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]!;
 }
+
+/** Direction en degrés → "ONO" */
+export function shortCompass(deg: number) {
+  return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'][Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]!;
+}

@@ -14,9 +14,9 @@ import { SwellForecast, TideForecast } from '@/components/spot-forecast';
 import { SpotTabBar } from '@/components/tab-bar';
 import { Button, ErrorText, IconButton, Loading, MeteoCredit, OsmCredit, T } from '@/components/ui';
 import { useWeather } from '@/components/weather-card';
-import { compass, decimal } from '@/lib/format';
+import { compass, decimal, shortCompass } from '@/lib/format';
 import { useQuery } from '@/lib/use-query';
-import { SKY_IMAGES, wetsuit } from '@/lib/weather';
+import { SHORE_LABEL, SKY_IMAGES, wetsuit } from '@/lib/weather';
 import { colors, fonts, maxContentWidth, shadowCard } from '@/theme';
 
 export default function SpotScreen() {
@@ -97,7 +97,7 @@ export default function SpotScreen() {
                     </View>
                   </View>
                   <View style={styles.metrics}>
-                    <Metric icon="wind" label="Vent" value={w.windSpeed != null ? `${Math.round(w.windSpeed)} km/h` : '–'} note={w.windDirection != null ? compass(w.windDirection) : ''} degrees={w.windDirection} />
+                    <Metric icon="wind" label="Vent" value={w.windSpeed != null ? `${Math.round(w.windSpeed)} km/h` : '–'} note={w.windDirection == null ? '' : w.windShore ? `${shortCompass(w.windDirection)} · ${SHORE_LABEL[w.windShore]}` : compass(w.windDirection)} degrees={w.windDirection} />
                     <Metric icon="thermometer" label="Eau" value={w.waterTemp != null ? `${Math.round(w.waterTemp)} °C` : '–'} note={w.waterTemp != null ? wetsuit(w.waterTemp) : ''} />
                     <Metric icon="sun" label="Air" value={w.airTemp != null ? `${Math.round(w.airTemp)} °C` : '–'} note={w.airNote} />
                   </View>
@@ -125,10 +125,6 @@ export default function SpotScreen() {
 
 function Direction({ degrees }: { degrees: number }) {
   return <View style={styles.directionCircle}><View style={{ transform: [{ rotate: `${degrees + 90}deg` }] }}><Icon name="arrow" size={14} color={colors.accent} /></View></View>;
-}
-
-function shortCompass(degrees: number) {
-  return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'][Math.round(((degrees % 360) + 360) % 360 / 22.5) % 16];
 }
 
 function Metric({ icon, label, value, note, degrees }: { icon: IconName; label: string; value: string; note: string; degrees?: number | null }) {

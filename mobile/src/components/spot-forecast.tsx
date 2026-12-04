@@ -74,14 +74,16 @@ export function TideForecast({ weather }: { weather: Weather }) {
         </Svg>
       )}
       <View style={styles.tides}>
-        {[{ label: 'Pleine mer', tide: nextHigh }, { label: 'Basse mer', tide: nextLow }].map(({ label, tide }) => (
+        {[{ label: 'Pleine mer', value: nextHigh ? clock(nextHigh.time) : 'Indisponible' },
+          { label: 'Basse mer', value: nextLow ? clock(nextLow.time) : 'Indisponible' },
+          { label: 'Coefficient', value: String(weather.tideCoefficient) }].map(({ label, value }) => (
           <View key={label} style={{ flex: 1, gap: 3 }}>
             <T v="caption">{label}</T>
-            <T style={styles.tideTime}>{tide ? clock(tide.time) : 'Indisponible'}</T>
+            <T style={styles.tideTime}>{value}</T>
           </View>
         ))}
       </View>
-      <T v="caption" style={styles.disclaimer}>Estimation du modèle océanique. Vérifie l’annuaire des marées avant de partir.</T>
+      <T v="caption" style={styles.disclaimer}>Estimation du modèle océanique, coefficient calculé (référence Brest). Vérifie l’annuaire des marées avant de partir.</T>
     </View>
   );
 }

@@ -9,6 +9,10 @@ export type Sky = 'soleil' | 'nuageux' | 'gros-temps';
 
 export type Tide = { kind: 'high' | 'low'; time: string };
 
+export type Shore = 'offshore' | 'onshore' | 'side-shore';
+
+export const SHORE_LABEL: Record<Shore, string> = { offshore: 'Offshore', onshore: 'Onshore', 'side-shore': 'Side-shore' };
+
 export type Weather = {
   sky: Sky;
   skyLabel: string;
@@ -19,6 +23,8 @@ export type Weather = {
   windSpeed: number | null;
   windDirection: number | null;
   windGusts: number | null;
+  /** Vent comparé à la houle : la houle arrive du large, donc un vent venant du même côté souffle vers la plage. */
+  windShore: Shore | null;
   waterTemp: number | null;
   airTemp: number | null;
   airNote: string;
@@ -27,6 +33,8 @@ export type Weather = {
   /** Prochaines pleines et basses mers, estimées depuis le niveau de la mer modélisé. */
   tides: Tide[];
   tideRising: boolean | null;
+  /** Coefficient de marée du jour (20 à 120, référence Brest). */
+  tideCoefficient: number;
   /** Niveau marin horaire autour de maintenant, pour tracer la marée réelle du modèle. */
   tideLevels: { time: string; height: number }[];
 };
@@ -66,6 +74,8 @@ async function fetchWeather(lat: number, lon: number): Promise<Weather> {
 
   const code: number = f.current?.weather_code ?? 0;
   const wind: number | null = f.current?.wind_speed_10m ?? null;
+  const windDirection: number | null = f.current?.wind_direction_10m ?? null;
+  const swellDirection: number | null = m.current?.swell_wave_direction ?? null;
   const sky = skyFor(code, wind);
 
   const now: string = m.current?.time ?? f.current?.time ?? '';
@@ -84,14 +94,16 @@ async function fetchWeather(lat: number, lon: number): Promise<Weather> {
     updatedAt: (f.current?.time ?? now).slice(11, 16),
     swellHeight: m.current?.swell_wave_height ?? null,
     swellPeriod: m.current?.swell_wave_period ?? null,
-    swellDirection: m.current?.swell_wave_direction ?? null,
+    swellDirection,
     windSpeed: wind,
-    windDirection: f.current?.wind_direction_10m ?? null,
+    windDirection,
     windGusts: f.current?.wind_gusts_10m ?? null,
+    windShore: shoreFor(windDirection, swellDirection),
     waterTemp: m.current?.sea_surface_temperature ?? null,
     airTemp: f.current?.temperature_2m ?? null,
     airNote: describe(code),
     hourly,
+    tideCoefficient: tideCoefficient(new Date()),
     tideLevels: times.slice(Math.max(0, start - 3), start + 13).flatMap((time, i) => {
       const height = levels[Math.max(0, start - 3) + i];
       return height == null ? [] : [{ time, height }];
@@ -111,6 +123,40 @@ function tidesFrom(times: string[], levels: (number | null)[], start: number) {
   }
   const [cur, next] = [levels[start], levels[start + 1]];
   return { tides, tideRising: cur != null && next != null ? next > cur : null };
+}
+
+function shoreFor(wind: number | null, swell: number | null): Shore | null {
+  if (wind == null || swell == null) return null;
+  const diff = Math.abs(((((wind - swell) % 360) + 540) % 360) - 180);
+  return diff <= 45 ? 'onshore' : diff >= 135 ? 'offshore' : 'side-shore';
+}
+
+const RAD = Math.PI / 180;
+
+/**
+ * Coefficient de marée façon SHOM : marnage semi-diurne à Brest (ondes M2, S2, N2, K2
+ * avec corrections nodales) rapporté à l’unité de hauteur, calibré sur les coefficients publiés.
+ */
+export function tideCoefficient(date: Date) {
+  const d = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 864e5;
+  const s = 218.3165 + 13.17639648 * d; // longitude moyenne de la Lune
+  const h = 280.4665 + 0.98564736 * d; // du Soleil
+  const p = 83.3532 + 0.11140353 * d; // du périgée lunaire
+  const n = (125.0445 - 0.0529538 * d) * RAD; // du nœud ascendant
+  const fM2 = 1 - 0.037 * Math.cos(n);
+  const uM2 = -2.14 * Math.sin(n);
+  const fK2 = 1.0241 + 0.2863 * Math.cos(n) + 0.0083 * Math.cos(2 * n);
+  const uK2 = -17.74 * Math.sin(n) + 0.68 * Math.sin(2 * n);
+  // [amplitude à Brest (m), phase relative à M2 (°)]
+  const waves = [
+    [2.05 * fM2, uM2],
+    [0.75, 2 * (s - h) - 39],
+    [0.42 * fM2, p - s + 18 + uM2],
+    [0.21 * fK2, 2 * s - 37 + uK2],
+  ];
+  const re = waves.reduce((sum, [a, ph]) => sum + a * Math.cos(ph * RAD), 0);
+  const im = waves.reduce((sum, [a, ph]) => sum + a * Math.sin(ph * RAD), 0);
+  return Math.min(120, Math.max(20, Math.round((Math.hypot(re, im) / 2.87) * 100)));
 }
 
 const SKY_LABEL: Record<Sky, string> = { soleil: 'Ensoleillé', nuageux: 'Nuageux', 'gros-temps': 'Pluie et rafales' };
