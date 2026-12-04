@@ -15,12 +15,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005_notifications.sql"),
     include_str!("../migrations/006_follow_notifications.sql"),
     include_str!("../migrations/008_mcp.sql"),
-<<<<<<< HEAD
-    include_str!("../migrations/006_public_profile.sql"),
-    include_str!("../migrations/009_incidents.sql"),
-=======
     include_str!("../migrations/009_public_profile.sql"),
->>>>>>> main
+    include_str!("../migrations/009_incidents.sql"),
 ];
 
 /// Horodatage ISO 8601 UTC, à interpoler dans les requêtes SQL.
@@ -49,7 +45,21 @@ pub fn migrate(c: &mut Connection) -> std::result::Result<(), Box<dyn Error>> {
 }
 
 fn apply(c: &mut Connection) -> std::result::Result<(), Box<dyn Error>> {
-    let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let mut version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    // Anciennes bases : la migration terminal a été insérée avant les notifications.
+    // Reconnaître cet historique par son schéma, sans rejouer les tables déjà créées.
+    if (5..=6).contains(&version) {
+        let terminal: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='terminal_shakas')", [], |r|r.get(0))?;
+        let follow: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='notify_follow')", [], |r|r.get(0))?;
+        if !terminal && ((version == 5 && !follow) || (version == 6 && follow)) {
+            let tx = c.transaction()?;
+            tx.execute_batch(include_str!("../migrations/005_terminal.sql"))?;
+            version += 1;
+            tx.pragma_update(None, "user_version", version)?;
+            tx.commit()?;
+            eprintln!("aligned legacy notification migrations at version {version}");
+        }
+    }
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
         let tx = c.transaction()?;
         tx.execute_batch(sql)?;
@@ -67,4 +77,29 @@ fn apply(c: &mut Connection) -> std::result::Result<(), Box<dyn Error>> {
 /// Transaction d'écriture : IMMEDIATE évite les SQLITE_BUSY en cours de route.
 pub fn write_tx(c: &mut Connection) -> Result<Transaction<'_>> {
     c.transaction_with_behavior(TransactionBehavior::Immediate)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_notification_versions_are_upgraded_without_replaying_existing_tables() {
+        for follow in [false, true] {
+            let mut c = open(":memory:").unwrap();
+            for sql in &MIGRATIONS[..4] { c.execute_batch(sql).unwrap(); }
+            c.execute_batch(include_str!("../migrations/005_notifications.sql")).unwrap();
+            if follow { c.execute_batch(include_str!("../migrations/006_follow_notifications.sql")).unwrap(); }
+            c.pragma_update(None, "user_version", if follow {6} else {5}).unwrap();
+            c.execute_batch("INSERT INTO users(id,email,password_hash,display_name) VALUES(1,'legacy@example.test','test','Legacy'); INSERT INTO surf_sessions(id,user_id,spot_id,session_date,duration_min) VALUES(1,1,12,date('now'),90);").unwrap();
+            migrate(&mut c).unwrap();
+            migrate(&mut c).unwrap();
+            assert_eq!(c.query_row("SELECT duration_min FROM surf_sessions WHERE id=1", [], |r|r.get::<_,i64>(0)).unwrap(),90);
+            for table in ["terminal_shakas","notifications","mcp_tokens","incident_reports"] {
+                assert!(c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name=?1)", [table], |r|r.get::<_,bool>(0)).unwrap());
+            }
+            assert_eq!(c.query_row("SELECT public_profile_at IS NULL FROM users WHERE id=1", [], |r|r.get::<_,bool>(0)).unwrap(),true);
+        }
+    }
 }
