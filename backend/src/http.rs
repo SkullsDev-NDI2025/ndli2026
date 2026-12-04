@@ -7,6 +7,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response};
 
+use crate::api::term;
+
 const MAX_BODY: usize = 64 * 1024;
 
 /// Nom du cookie de session (client web).
@@ -146,7 +148,7 @@ pub fn no_content() -> Res {
     Ok(reply(204, None))
 }
 
-fn header_value<'a>(rq: &'a Request, name: &'static str) -> Option<&'a str> {
+pub fn header_value<'a>(rq: &'a Request, name: &'static str) -> Option<&'a str> {
     rq.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
 }
 
@@ -160,7 +162,7 @@ fn cookie<'a>(rq: &'a Request, name: &str) -> Option<&'a str> {
         .map(|(_, v)| v)
 }
 
-fn read(rq: &mut Request) -> Result<Req, ApiError> {
+pub fn read(rq: &mut Request) -> Result<Req, ApiError> {
     let url = rq.url().to_owned();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
     let bearer = header_value(rq, "Authorization")
@@ -195,6 +197,11 @@ fn read(rq: &mut Request) -> Result<Req, ApiError> {
 }
 
 pub fn serve(conn: &mut Connection, mut rq: Request) {
+    let path = rq.url().split('?').next().unwrap_or_default();
+    if path == term::PREFIX || path.starts_with(&format!("{}/", term::PREFIX)) {
+        return term::serve(conn, rq);
+    }
+
     // CORS avec cookies : l'origine doit être nommée explicitement (pas de `*`).
     // Les apps natives n'envoient pas d'Origin et ne sont pas concernées.
     let origin = header_value(&rq, "Origin")

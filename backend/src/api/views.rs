@@ -115,11 +115,15 @@ pub fn user(c: &Connection, uid: i64, viewer: i64) -> Result<Option<Value>> {
     .optional()
 }
 
-/// Shakas d'une session : total, celui du viewer, les 3 plus récents (pour "Tom, Inès et Hugo").
+/// Shakas d'une session : total (comptes + version terminal), celui du viewer,
+/// les 3 plus récents (pour "Tom, Inès et Hugo").
 pub fn shakas(c: &Connection, sid: i64, viewer: i64) -> Result<Value> {
     let (count, mine): (i64, bool) = c
         .prepare_cached("SELECT count(*), coalesce(max(user_id = ?2), 0) FROM shakas WHERE session_id = ?1")?
         .query_row([sid, viewer], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let terminal: i64 = c
+        .prepare_cached("SELECT count(*) FROM terminal_shakas WHERE session_id = ?1")?
+        .query_row([sid], |r| r.get(0))?;
     let recent: Vec<Value> = c
         .prepare_cached(
             "SELECT u.id, u.display_name FROM shakas k JOIN users u ON u.id = k.user_id
@@ -127,7 +131,7 @@ pub fn shakas(c: &Connection, sid: i64, viewer: i64) -> Result<Value> {
         )?
         .query_map([sid], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "display_name": r.get::<_, String>(1)? })))?
         .collect::<Result<_>>()?;
-    Ok(json!({ "count": count, "mine": mine, "recent": recent }))
+    Ok(json!({ "count": count + terminal, "mine": mine, "recent": recent, "terminal": terminal }))
 }
 
 fn conditions(r: &Row) -> Result<Value> {

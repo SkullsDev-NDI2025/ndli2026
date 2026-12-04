@@ -27,6 +27,7 @@ docker compose down -v           # remet la base à zéro
 | `WORKERS` | `4` | threads de traitement |
 | `CORS_ORIGINS` | `http://localhost:8081` | origines web autorisées, séparées par des virgules |
 | `COOKIE_SECURE` | `true` | attribut `Secure` du cookie de session. `docker-compose.yml` le passe à `false`, car le dev se fait en `http://`. Le laisser à `true` en production, derrière HTTPS. |
+| `TTY_PUBLIC_URL` | `https://laut.4loop.org` | adresse du site affichée par la [version terminal](#version-terminal-curl) |
 - La base SQLite est stockée dans le volume `data`. Les migrations (`backend/migrations/`) s'appliquent au démarrage.
 
 ## Conventions
@@ -603,11 +604,12 @@ Ajoute ou retire mon shaka. Les deux appels sont sans effet s'ils sont répété
 {
   "count": 4,
   "mine": true,
-  "recent": [{ "id": 2, "display_name": "Tom Marchand" }]
+  "recent": [{ "id": 2, "display_name": "Tom Marchand" }],
+  "terminal": 1
 }
 ```
 
-`recent` contient au plus 3 personnes, de quoi afficher « Shakas de Tom, Inès et Hugo » ou « Toi et 3 autres ».
+`recent` contient au plus 3 personnes, de quoi afficher « Shakas de Tom, Inès et Hugo » ou « Toi et 3 autres ». `count` inclut les `terminal` shakas envoyés sans compte depuis la [version terminal](#version-terminal-curl).
 
 #### `GET /sessions/:id/comments`
 
@@ -686,3 +688,41 @@ Le taux de symptômes se calcule sur les sessions où le surfeur a répondu : `s
 | Session d'un pote                    | `GET /sessions/:id`, shaka, `GET/POST …/comments`                                   |
 
 **Pas encore pris en charge :** photos de session (stockage à décider), notifications (cloche du Feed).
+
+## Version terminal (curl)
+
+Le site répond en texte de 80 colonnes (UTF-8, couleurs ANSI) aux clients en ligne de commande. Le backend sert ces écrans sous `/tty/...`, à partir des mêmes vues que l'API JSON, sans authentification et sans jamais montrer la qualité de l'eau ni la santé d'une session.
+
+| Commande | Écran |
+|---|---|
+| `GET /` | Accueil : animation (surfeur), puis nom, propos et commandes. `?anim=0` coupe l'animation |
+| `GET /welcome` | Pourquoi Laut (écran d'onboarding) |
+| `GET /feed?before=<id>` | Sessions `public` récentes |
+| `GET /sessions/:id` | Session `public` (404 sinon) |
+| `POST /sessions/:id/shaka` | Shaka anonyme, compté dans l'app. Un par minute, par session et par adresse IP (429 sinon) |
+| `GET /spots?q=` · `GET /spots/:id` | Spots, fiche spot sur 7 jours |
+| `GET /stats` | Agrégats k-anonymes de `GET /stats/spots` |
+| `GET /help` | Commandes et exemples |
+
+`TTY_PUBLIC_URL` (défaut `https://laut.4loop.org`) est l'adresse affichée dans les commandes à copier.
+
+L'animation est envoyée image par image : la réponse a un `Content-Length` et l'en-tête `X-Accel-Buffering: no`. Elle dure environ 5,5 s. L'écran fixe part en premier, puis l'animation se joue sur l'écran alternatif du terminal, qui réaffiche l'écran fixe à la fin.
+
+**Routage :** le reverse proxy du site web envoie les clients en ligne de commande vers le backend, et les navigateurs vers le site normal. Avec nginx (ou Nginx Proxy Manager, onglet *Advanced* de l'hôte du site web) :
+
+```nginx
+set $tty 0;
+if ($http_user_agent ~* "^(curl|wget|httpie|xh)/") { set $tty 1; }
+if ($http_accept ~* "text/html") { set $tty 0; }
+if ($tty) { rewrite ^ /__tty$uri last; }
+
+location /__tty/ {
+    internal;
+    proxy_pass http://<backend>:8080/tty/;
+    proxy_buffering off;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+}
+```
+
+Derrière Cloudflare, le backend lit l'adresse du client dans `CF-Connecting-IP` (sinon `X-Real-IP`).

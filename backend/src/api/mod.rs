@@ -7,6 +7,7 @@ mod sessions;
 mod social;
 mod spots;
 mod stats;
+pub mod term;
 mod validate;
 mod views;
 #[cfg(test)]
