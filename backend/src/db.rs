@@ -15,7 +15,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005_notifications.sql"),
     include_str!("../migrations/006_follow_notifications.sql"),
     include_str!("../migrations/008_mcp.sql"),
-    include_str!("../migrations/009_public_profile.sql"),
+    // L'ordre de cette liste définit PRAGMA user_version : 010 passe avant 009_incidents
+    // pour rester compatible avec les bases déjà migrées en version 9.
+    include_str!("../migrations/010_public_profile.sql"),
     include_str!("../migrations/009_incidents.sql"),
 ];
 
