@@ -9,6 +9,8 @@ ENV CI=1 EXPO_NO_TELEMETRY=1
 
 # Cache des dépendances : seule cette couche est reconstruite quand le code change.
 COPY package.json yarn.lock ./
+# Script lancé par le postinstall (copie du worker MapLibre dans public/maps).
+COPY scripts ./scripts
 RUN --mount=type=cache,target=/usr/local/share/.cache/yarn \
     yarn install --frozen-lockfile --non-interactive --network-timeout 600000
 
