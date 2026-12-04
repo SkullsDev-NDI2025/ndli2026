@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { useCloseLog } from '@/components/log-header';
 import { SegmentedChoice, WaveRating } from '@/components/review-controls';
 import { Button, ErrorText, T } from '@/components/ui';
-import { CROWD_LABEL, daysAgo, duration, joinNames, relativeDay, WAVE_LABEL } from '@/lib/format';
+import { CROWD_LABEL, duration, joinNames, relativeDay, WAVE_LABEL } from '@/lib/format';
 import { useLogDraft } from '@/lib/log-draft';
 import { SKY_IMAGES } from '@/lib/weather';
 import { colors, maxContentWidth, shadowCard } from '@/theme';
@@ -56,7 +56,7 @@ export default function LogReview() {
             <View style={styles.check}><Icon name="check" size={24} color={colors.accentInk} strokeWidth={2.4} /></View>
             <T v="title" style={{ fontSize: 28 }}>C’est loggé</T>
             <T v="small" style={{ color: colors.ink2 }}>
-              {spot.name}, {relativeDay(daysAgo(draft.daysAgo))}, {duration(draft.minutes)}
+              {spot.name}, {relativeDay(draft.sessionDate)}, {duration(draft.minutes)}
               {draft.taggedNames.length ? `, avec ${joinNames(draft.taggedNames)}` : ''}
             </T>
           </View>

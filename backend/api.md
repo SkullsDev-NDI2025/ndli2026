@@ -774,3 +774,23 @@ n’ajoute aucun doublon et ne réinitialise pas la lecture. Ne plus suivre supp
 la notification correspondante. La migration `006_follow_notifications.sql`
 préserve les notifications déjà enregistrées, leurs identifiants et `read_at`.
 La notification ouvre `/friends?user=<actor.id>`, où le destinataire peut suivre aussi.
+
+
+## Accès IA et MCP
+
+Le endpoint `/mcp` utilise MCP Streamable HTTP avec ses propres jetons et son propre
+format JSON-RPC ; il n’utilise pas les cookies de connexion. Voir [le guide MCP](../docs/MCP.md).
+Les endpoints de gestion suivants utilisent exclusivement la session normale de
+l’utilisateur et sa protection CSRF habituelle :
+
+| Méthode | Route | Description |
+| --- | --- | --- |
+| GET | `/me/mcp-tokens` | Liste les accès actifs, sans leur secret. |
+| POST | `/me/mcp-tokens` | `{name, allow_write?: false}` ; crée un accès de 7 jours. Réponse 201 `{token, access}` ; secret affiché une seule fois. |
+| DELETE | `/me/mcp-tokens/:id` | Révoque son accès et supprime ses brouillons associés ; 204. |
+| GET | `/me/mcp-actions/:id` | Récapitulatif d’un brouillon appartenant au compte connecté, dates et état de validation/exécution. |
+| POST | `/me/mcp-actions/:id/approve` | Autorise ce brouillon immuable encore valide, sans créer la session. |
+
+`ajouter_session` crée ensuite la session et mémorise son ID de façon atomique.
+Une répétition retourne la même session. La visibilité par défaut est `private`.
+Les données de santé ne sont jamais exposées aux outils MCP.

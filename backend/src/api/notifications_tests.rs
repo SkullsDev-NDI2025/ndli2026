@@ -155,10 +155,10 @@ fn new_follow_notifies_the_followee_once_and_is_removed_on_unfollow() {
 fn follow_migration_preserves_existing_notifications_and_read_state() {
     let mut c = db::open(":memory:").unwrap();
     for migration in [include_str!("../../migrations/001_init.sql"), include_str!("../../migrations/002_maquettes.sql"),
-        include_str!("../../migrations/003_spots_osm.sql"), include_str!("../../migrations/004_onboarding.sql"), include_str!("../../migrations/005_notifications.sql")] {
+        include_str!("../../migrations/003_spots_osm.sql"), include_str!("../../migrations/004_onboarding.sql"), include_str!("../../migrations/005_terminal.sql"), include_str!("../../migrations/005_notifications.sql")] {
         c.execute_batch(migration).unwrap();
     }
-    c.pragma_update(None, "user_version", 5).unwrap();
+    c.pragma_update(None, "user_version", 6).unwrap();
     c.execute("INSERT INTO users(id,email,password_hash,display_name) VALUES(1,'one@example.test','test','One'),(2,'two@example.test','test','Two')", []).unwrap();
     let spot: i64 = c.query_row("SELECT min(id) FROM spots", [], |r| r.get(0)).unwrap();
     c.execute("INSERT INTO surf_sessions(id,user_id,spot_id,session_date,duration_min,visibility) VALUES (1,1,?1,date('now'),60,'public')", [spot]).unwrap();

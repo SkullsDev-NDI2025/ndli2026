@@ -150,3 +150,16 @@ export type NewSession = {
 };
 
 export type SessionPatch = Partial<Omit<NewSession, 'duration_min'>> & { duration_min?: number };
+
+export type McpAccess = { id: number; name: string; allow_write: boolean; created_at: string; expires_at: string };
+export type McpAction = {
+  id: string;
+  access_name: string;
+  session: { spot_id: number; session_date: string; start_time: string | null; duration_min: number; title: string | null; notes: string | null; wave_quality: number | null; crowd: Crowd | null; visibility: Visibility };
+  spot: Spot | null;
+  expires_at: string;
+  expired: boolean;
+  approved_at: string | null;
+  executed_at: string | null;
+  session_id: number | null;
+};

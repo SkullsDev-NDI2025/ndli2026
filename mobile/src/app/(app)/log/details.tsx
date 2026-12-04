@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { LogHeader } from '@/components/log-header';
 import { Screen } from '@/components/screen';
 import { Button, Card, ErrorText, Field, T } from '@/components/ui';
-import { daysAgo, duration, firstName, initials, relativeDay } from '@/lib/format';
+import { duration, firstName, initials, isoDate, relativeDay } from '@/lib/format';
 import { useLogDraft } from '@/lib/log-draft';
 import { useInputScroll } from '@/lib/use-input-scroll';
 import { getWeather, toConditions } from '@/lib/weather';
@@ -24,9 +24,9 @@ function startTimeEndingNow(minutes: number) {
   return `${p(start.getHours())}:${p(Math.floor(start.getMinutes() / 5) * 5)}`;
 }
 
-function defaultTitle(spotName: string, ago: number) {
+function defaultTitle(spotName: string, sessionDate: string) {
   const h = new Date().getHours();
-  const part = ago > 0 ? 'Session' : h < 11 ? 'Session du matin' : h < 18 ? "Session de l’après-midi" : 'Session du soir';
+  const part = sessionDate !== isoDate() ? 'Session' : h < 11 ? 'Session du matin' : h < 18 ? "Session de l’après-midi" : 'Session du soir';
   return `${part} à ${spotName}`;
 }
 
@@ -42,7 +42,7 @@ export default function LogDetails() {
   const spot = draft.spot!;
 
   useEffect(() => {
-    if (!draft.title) update({ title: defaultTitle(spot.name, draft.daysAgo) });
+    if (!draft.title) update({ title: defaultTitle(spot.name, draft.sessionDate) });
     // Seuls les amis (suivi mutuel) peuvent être tagués.
     api.following().then((f) => setFriends(f.filter((u) => u.follows_me))).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,8 +62,8 @@ export default function LogDetails() {
       };
       const base = {
         spot_id: spot.id,
-        session_date: daysAgo(draft.daysAgo),
-        start_time: draft.daysAgo === 0 ? startTimeEndingNow(draft.minutes) : null,
+        session_date: draft.sessionDate,
+        start_time: draft.sessionDate === isoDate() ? startTimeEndingNow(draft.minutes) : null,
         duration_min: draft.minutes,
         ...details,
       };
@@ -72,7 +72,7 @@ export default function LogDetails() {
       } else {
         // Relevé météo du moment (sessions du jour seulement), utile aux stats de l’association.
         const conditions =
-          draft.daysAgo === 0 ? await getWeather(spot.lat, spot.lon).then(toConditions).catch(() => null) : null;
+          draft.sessionDate === isoDate() ? await getWeather(spot.lat, spot.lon).then(toConditions).catch(() => null) : null;
         const s = await api.createSession({ ...base, conditions });
         update({ sessionId: s.id });
       }
@@ -99,7 +99,7 @@ export default function LogDetails() {
       }>
       <View style={{ gap: 6, paddingHorizontal: 4 }}>
         <T v="small">
-          {spot.name}, {relativeDay(daysAgo(draft.daysAgo))}, {duration(draft.minutes)}
+          {spot.name}, {relativeDay(draft.sessionDate)}, {duration(draft.minutes)}
         </T>
         <T v="title" style={{ fontSize: 30, lineHeight: 32 }}>
           Un souvenir de la session ?

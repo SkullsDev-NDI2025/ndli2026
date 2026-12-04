@@ -52,6 +52,7 @@ function RootStack({ fontsReady }: { fontsReady: boolean }) {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="app" />
+        <Stack.Screen name="mcp/confirm/[id]" />
         <Stack.Protected guard={!!me && me.onboarding_completed} redirectTo="/app">
           <Stack.Screen name="(app)" />
         </Stack.Protected>

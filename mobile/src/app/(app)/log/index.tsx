@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api/client';
+import { SessionDateField } from '@/components/session-date-field';
 import { Icon } from '@/components/icon';
 import { LogHeader } from '@/components/log-header';
 import { Screen } from '@/components/screen';
@@ -13,7 +14,6 @@ import { useLogDraft } from '@/lib/log-draft';
 import { colors, fonts } from '@/theme';
 
 const QUICK = [45, 60, 90, 120];
-const DAY_LABEL = ["Aujourd’hui", 'Hier', 'Avant-hier'] as const;
 
 export default function LogDuration() {
   const { draft, update } = useLogDraft();
@@ -36,11 +36,7 @@ export default function LogDuration() {
       footer={<Button label="Continuer" disabled={!draft.spot} onPress={() => router.push('/log/details')} />}>
       <View style={styles.pills}>
         <Pill icon="pin" label={draft.spot ? draft.spot.name : 'Choisir un spot'} onPress={() => router.push('/log/spot')} />
-        <Pill
-          icon="calendar"
-          label={DAY_LABEL[draft.daysAgo]}
-          onPress={() => update({ daysAgo: ((draft.daysAgo + 1) % 3) as 0 | 1 | 2 })}
-        />
+        <SessionDateField value={draft.sessionDate} onChange={(sessionDate) => update({ sessionDate })} />
       </View>
 
       <T v="title">Combien de temps dans l’eau ?</T>

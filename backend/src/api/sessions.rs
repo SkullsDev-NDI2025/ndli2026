@@ -252,23 +252,22 @@ impl Fields {
     }
 }
 
-pub fn create(c: &mut Connection, uid: i64, req: &Req) -> Res {
+fn prepare_create(c: &Connection, uid: i64, req: &Req) -> Result<(Fields, Vec<i64>), ApiError> {
     let b: NewSession = req.json()?;
-    let tx = db::write_tx(c)?;
 
     let spot_id = match b.spot_id {
         Some(id) => id,
-        None => views::last_spot_id(&tx, uid)?
-            .or(views::favorite_spot_id(&tx, uid)?)
+        None => views::last_spot_id(c, uid)?
+            .or(views::favorite_spot_id(c, uid)?)
             .ok_or_else(|| ApiError::bad("spot_id is required (no previous or favorite spot)"))?,
     };
-    spots::ensure_exists(&tx, spot_id)?;
+    spots::ensure_exists(c, spot_id)?;
 
     let fields = Fields {
         spot_id,
         session_date: match b.session_date {
-            Some(d) => validate::date(&tx, &d, "session_date")?,
-            None => validate::today(&tx)?,
+            Some(d) => validate::date(c, &d, "session_date")?,
+            None => validate::today(c)?,
         },
         start_time: b.start_time.as_deref().map(validate::time).transpose()?,
         duration_min: validate::int_range(b.duration_min, "duration_min", 1, 1440)?,
@@ -280,12 +279,37 @@ pub fn create(c: &mut Connection, uid: i64, req: &Req) -> Res {
         conditions: b.conditions.unwrap_or_default().values()?,
         visibility: b.visibility.unwrap_or(Visibility::Friends).as_str().to_owned(),
     };
-    let sid = fields.insert(&tx, uid)?;
-    set_tags(&tx, uid, sid, &b.tagged_user_ids)?;
+    validate::ensure(b.tagged_user_ids.len() <= MAX_TAGS, "too many tagged users")?;
+    for &id in &b.tagged_user_ids {
+        validate::ensure(views::are_friends(c, uid, id)?, "tagged user is not your friend")?;
+    }
+    Ok((fields, b.tagged_user_ids))
+}
 
-    let v = views::session(&tx, sid, uid)?.ok_or_else(ApiError::internal)?;
+/// Même validation que l'ajout, sans écriture (préparation MCP).
+pub fn preview_create(c: &Connection, uid: i64, req: &Req) -> Result<Value, ApiError> {
+    let (f, _) = prepare_create(c, uid, req)?;
+    Ok(serde_json::json!({
+        "spot": views::spot_or_null(c, Some(f.spot_id))?,
+        "session": {"spot_id": f.spot_id, "session_date": f.session_date, "start_time": f.start_time,
+            "duration_min": f.duration_min, "title": f.title, "notes": f.notes,
+            "wave_quality": f.wave_quality, "crowd": f.crowd, "visibility": f.visibility}
+    }))
+}
+
+/// Appelé uniquement dans une transaction d'écriture du demandeur.
+pub fn create_in_transaction(c: &rusqlite::Transaction<'_>, uid: i64, req: &Req) -> Res {
+    let (fields, tags) = prepare_create(c, uid, req)?;
+    let sid = fields.insert(c, uid)?;
+    set_tags(c, uid, sid, &tags)?;
+    created(views::session(c, sid, uid)?.ok_or_else(ApiError::internal)?)
+}
+
+pub fn create(c: &mut Connection, uid: i64, req: &Req) -> Res {
+    let tx = db::write_tx(c)?;
+    let result = create_in_transaction(&tx, uid, req)?;
     tx.commit()?;
-    created(v)
+    Ok(result)
 }
 
 pub fn get(c: &Connection, uid: i64, sid: i64) -> Res {

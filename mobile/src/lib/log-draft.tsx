@@ -2,11 +2,12 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
 import type { Spot } from '@/api/types';
+import { isoDate } from '@/lib/format';
 
 export type LogDraft = {
   spot: Spot | null;
-  /** 0 = aujourd’hui, 1 = hier, 2 = avant-hier */
-  daysAgo: 0 | 1 | 2;
+  /** Jour local choisi, au format YYYY-MM-DD de l’API. */
+  sessionDate: string;
   minutes: number;
   title: string;
   notes: string;
@@ -21,7 +22,7 @@ const Ctx = createContext<{ draft: LogDraft; update: (p: Partial<LogDraft>) => v
 export function LogDraftProvider({ initialSpot, children }: { initialSpot: Spot | null; children: ReactNode }) {
   const [draft, setDraft] = useState<LogDraft>({
     spot: initialSpot,
-    daysAgo: 0,
+    sessionDate: isoDate(),
     minutes: 90,
     title: '',
     notes: '',

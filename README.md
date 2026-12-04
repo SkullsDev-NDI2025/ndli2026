@@ -134,3 +134,12 @@ Renseigner `IMAGE_TAG` et `CORS_ORIGINS`, et garder `COOKIE_SECURE=true` derriè
 - [`backend/api.md`](backend/api.md) : référence complète de l'API (routes, objets, erreurs, authentification).
 - [`mobile/README.md`](mobile/README.md) : détails de l'app Expo (structure, variables d'environnement, builds).
 - [`specs.txt`](specs.txt) : brief produit initial.
+
+
+## Assistant IA (MCP)
+
+Laut expose cinq outils MCP via `/mcp` dans le même backend : spots, carnet,
+statistiques, préparation et ajout de session. Les accès dédiés se créent depuis
+**Profil → Réglages → Connecter une IA**. Toute création exige une validation humaine
+sur le site. Le [guide MCP](docs/MCP.md) contient les configurations HTTP/stdio,
+le scénario de démonstration et les contrôles de sécurité.

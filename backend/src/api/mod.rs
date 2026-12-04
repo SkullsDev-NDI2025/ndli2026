@@ -1,6 +1,7 @@
 //! Routage et logique métier.
 
 mod auth;
+pub mod mcp;
 mod notifications;
 mod profile;
 mod reactions;
@@ -43,6 +44,11 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("GET", ["me", "stats"]) => profile::stats(c, uid, req),
         ("GET", ["me", "sessions"]) => sessions::of_user(c, uid, uid, req),
         ("GET", ["me", "health-checks"]) => sessions::pending_health_checks(c, uid),
+        ("GET", ["me", "mcp-tokens"]) => mcp::list_tokens(c, uid),
+        ("POST", ["me", "mcp-tokens"]) => mcp::issue_token(c, uid, req),
+        ("DELETE", ["me", "mcp-tokens", id]) => mcp::revoke_token(c, uid, id_of(id)?),
+        ("GET", ["me", "mcp-actions", id]) => mcp::action(c, uid, id),
+        ("POST", ["me", "mcp-actions", id, "approve"]) => mcp::approve(c, uid, id),
         ("GET", ["me", "notifications"]) => notifications::list(c, uid, req),
         ("GET", ["me", "notifications", "unread-count"]) => notifications::unread_count(c, uid),
         ("POST", ["me", "notifications", "read-all"]) => notifications::read_all(c, uid, req),

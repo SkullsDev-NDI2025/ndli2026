@@ -209,7 +209,17 @@ pub fn serve(conn: &mut Connection, mut rq: Request) {
         .filter(|o| config().cors_origins.iter().any(|a| a == o))
         .map(str::to_owned);
 
-    let r = if *rq.method() == Method::Options {
+    let mcp = path == "/mcp";
+    let private_mcp = path.starts_with("/me/mcp-");
+    let r = if mcp {
+        match crate::api::mcp::handle_http(conn, &mut rq) {
+            Ok(r) => r,
+            Err(e) => {
+                let r = reply(e.status, Some(json!({ "error": e.msg })));
+                if e.status == 401 { r.with_header("WWW-Authenticate", "Bearer realm=\"laut-mcp\"".into()) } else { r }
+            }
+        }
+    } else if *rq.method() == Method::Options {
         reply(204, None)
     } else {
         match read(&mut rq).and_then(|req| crate::api::dispatch(conn, &req)) {
@@ -222,12 +232,15 @@ pub fn serve(conn: &mut Connection, mut rq: Request) {
     let has_body = body.is_some();
     let mut resp = Response::from_data(body.unwrap_or_default().into_bytes()).with_status_code(r.status);
     resp.add_header(header("Vary", "Origin"));
+    if mcp || private_mcp {
+        resp.add_header(header("Cache-Control", "no-store"));
+    }
     if let Some(o) = origin {
         resp.add_header(header("Access-Control-Allow-Origin", &o));
         resp.add_header(header("Access-Control-Allow-Credentials", "true"));
         resp.add_header(header(
             "Access-Control-Allow-Headers",
-            "authorization, content-type, x-auth-mode, x-requested-with",
+            "authorization, content-type, x-auth-mode, x-requested-with, mcp-protocol-version",
         ));
         resp.add_header(header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS"));
         resp.add_header(header("Access-Control-Max-Age", "600"));

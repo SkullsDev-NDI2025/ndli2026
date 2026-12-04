@@ -21,6 +21,15 @@ npx expo start --web    # version web, sur http://localhost:8081
 
 Recompiler (`npx expo prebuild --clean` puis `run:ios` / `run:android`) après avoir ajouté un module natif ou modifié `app.config.ts`. Les dossiers `ios/` et `android/` sont générés (_Continuous Native Generation_) : ne pas les modifier à la main ni les versionner.
 
+Si iOS signale `MapLibre/MapLibre.h file not found`, régénérer le projet avant de relancer la compilation :
+
+```sh
+EXPO_PUBLIC_ENV_NAME=development npx expo prebuild --platform ios
+yarn ios
+```
+
+Le plugin MapLibre ajoute `$MLRN.post_install(installer)` au Podfile généré. Cette étape rattache le SDK iOS MapLibre via Swift Package Manager ; une simple relance de `run:ios` sur un ancien projet natif ne l’ajoute pas.
+
 ### Téléphone physique
 
 En développement natif, l’app déduit l’adresse de l’API depuis l’hôte de Metro

@@ -9,6 +9,8 @@ import type {
   AuthResponse,
   Comment,
   Me,
+  McpAccess,
+  McpAction,
   MyStats,
   NewSession,
   NotificationsPage,
@@ -115,6 +117,11 @@ export const api = {
     post<AuthResponse>('/auth/register', b),
   login: (b: { email: string; password: string }) => post<AuthResponse>('/auth/login', b),
   logout: () => post<void>('/auth/logout'),
+  mcpAccesses: () => get<McpAccess[]>('/me/mcp-tokens'),
+  createMcpAccess: (name: string, allow_write: boolean) => post<{ token: string; access: McpAccess }>('/me/mcp-tokens', { name, allow_write }),
+  revokeMcpAccess: (id: number) => del(`/me/mcp-tokens/${id}`),
+  mcpAction: (id: string) => get<McpAction>(`/me/mcp-actions/${encodeURIComponent(id)}`),
+  approveMcpAction: (id: string) => post<McpAction>(`/me/mcp-actions/${encodeURIComponent(id)}/approve`),
 
   me: () => get<Me>('/me'),
   updateMe: (b: { display_name?: string; favorite_spot_id?: number | null; health_consent?: boolean; share_sessions?: boolean; onboarding_completed?: boolean }) =>

@@ -205,6 +205,7 @@ export default function Profile() {
               <IconButton icon="close" label="Fermer les réglages" onPress={() => setSettings(false)} />
             </View>
             <Row icon="user" label="Trouver des potes" onPress={() => { setSettings(false); router.push('/friends'); }} />
+            <Row icon="lock" label="Connecter une IA" onPress={() => { setSettings(false); router.push('/mcp-access'); }} border />
             <Row icon="shield" label="Suivi santé après les sessions" value={me.health_consent ? 'Activé' : 'Désactivé'} onPress={toggleConsent} border />
             <Row icon="waves" label="Partage avec l’association" value={me.share_sessions ? 'Activé' : 'Désactivé'} onPress={toggleSharing} border />
             <Row icon="logout" label="Se déconnecter" onPress={() => {
