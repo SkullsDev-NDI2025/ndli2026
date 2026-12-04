@@ -16,7 +16,7 @@ Laut est une app mobile et web pour logger ses sessions de surf, simple comme un
 
 - **Ton spot, avant d'y aller** : houle, période, vent, marée et température de l'eau sur ton spot favori.
 - **Tes sessions, avec tes potes** : log en deux étapes, photos, potes tagués, shakas. Pas de classement.
-- **Une eau mieux surveillée** : après chaque session, tu notes l'affluence et les vagues, et tu peux signaler un incident (eau sale, odeur, déchets, symptômes après la session).
+- **Une eau mieux surveillée** : après chaque session, tu notes l'affluence et les vagues, et tu peux signaler un incident.
 
 Les données collectées sont transmises, agrégées et sans nom, à une association partenaire qui étudie les effets de la qualité de l'eau sur la santé des surfeurs. Lancement en France, conçu pour l'international.
 
@@ -45,10 +45,9 @@ laut/
 |---|---|
 | `apps/mobile` | Une seule base de code pour iOS, Android et la version web |
 | `apps/api` | API REST : comptes (e-mail et SSO), sessions, spots, avis, signalements |
-| PostgreSQL | Conteneur séparé, avec l'extension PostGIS pour les recherches de spots par distance |
 | Open-Meteo | Météo et données marines (houle, période, vent). Gratuit, sans clé d'API, attribution obligatoire (CC BY 4.0) |
 
-Hébergement auto-géré sur serveur physique, via Docker Compose. Pas de mode hors ligne pour l'instant.
+Hébergement auto-géré sur serveur physique, via Docker Compose.
 
 ---
 
