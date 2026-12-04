@@ -21,7 +21,6 @@ export default function LogReview() {
   const insets = useSafeAreaInsets();
   const [crowd, setCrowd] = useState<Crowd | null>(null);
   const [waves, setWaves] = useState<number | null>(null);
-  const [dirty, setDirty] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const spot = draft.spot;
@@ -32,7 +31,7 @@ export default function LogReview() {
     setBusy(true);
     setError(null);
     try {
-      await api.updateSession(draft.sessionId, { crowd, wave_quality: waves, water_dirty: dirty });
+      await api.updateSession(draft.sessionId, { crowd, wave_quality: waves });
       close();
     } catch (e) {
       setError((e as Error).message);
@@ -83,15 +82,9 @@ export default function LogReview() {
               <WaveRating value={waves} onChange={setWaves} disabled={busy} />
             </View>
 
-            <View style={styles.field}>
-              <T v="label">Et l’eau ?</T>
-              <SegmentedChoice label="Et l’eau ?" value={dirty} onChange={setDirty} disabled={busy}
-                options={[{ value: false, label: 'Propre' }, { value: true, label: 'Sale, odeur' }]} />
-              <T v="caption" style={styles.privacy}>Visible de toi seul. Sert, anonymisé, au suivi de la qualité de l’eau.</T>
-            </View>
             <ErrorText error={error} />
             <View style={{ gap: 8 }}>
-              <Button label="Envoyer mon avis" loading={busy} disabled={crowd === null && waves === null && dirty === null} onPress={send} style={{ minHeight: 56 }} />
+              <Button label="Envoyer mon avis" loading={busy} disabled={crowd === null && waves === null} onPress={send} style={{ minHeight: 56 }} />
               <Button kind="ghost" label="Plus tard" disabled={busy} onPress={close} />
             </View>
           </ScrollView>
@@ -114,5 +107,4 @@ const styles = StyleSheet.create({
   sheetContent: { paddingHorizontal: 16, gap: 22 },
   field: { gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  privacy: { fontSize: 11, lineHeight: 15, color: colors.muted },
 });

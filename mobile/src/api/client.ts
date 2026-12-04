@@ -6,21 +6,23 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import type {
-    AuthResponse,
-    Comment,
-    McpAccess,
-    McpAction,
-    Me,
-    MyStats,
-    NewSession,
-    NotificationsPage,
-    Session,
-    SessionPatch,
-    Shakas,
-    Spot,
-    SpotDetail,
-    Symptom,
-    User,
+  AuthResponse,
+  Comment,
+  IncidentReport,
+  McpAccess,
+  McpAction,
+  Me,
+  MyStats,
+  NewIncident,
+  NewSession,
+  NotificationsPage,
+  Session,
+  SessionPatch,
+  Shakas,
+  Spot,
+  SpotDetail,
+  Symptom,
+  User,
 } from './types';
 
 /**
@@ -143,6 +145,8 @@ export const api = {
   createSpot: (b: { name: string; region?: string; country: string; lat: number; lon: number }) =>
     post<Spot>('/spots', b),
 
+  reportIncident: (id: number, body: NewIncident) => post<IncidentReport>(`/sessions/${id}/incidents`, body),
+  incident: (id: number) => get<IncidentReport>(`/incidents/${id}`),
   createSession: (b: NewSession) => post<Session>('/sessions', b),
   session: (id: number) => get<Session>(`/sessions/${id}`),
   updateSession: (id: number, b: SessionPatch) => patch<Session>(`/sessions/${id}`, b),

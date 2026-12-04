@@ -1,6 +1,7 @@
 //! Routage et logique métier.
 
 mod auth;
+mod incidents;
 pub mod mcp;
 mod notifications;
 mod profile;
@@ -16,6 +17,8 @@ mod views;
 mod onboarding_tests;
 #[cfg(test)]
 mod notifications_tests;
+#[cfg(test)]
+mod incidents_tests;
 
 use rusqlite::Connection;
 use serde_json::json;
@@ -27,6 +30,7 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
 
     // Routes publiques
     match (req.method.as_str(), path.as_slice()) {
+        ("GET", ["association", "incidents"]) => return incidents::association(c, req),
         ("GET", ["health"]) => return ok(json!({ "ok": true })),
         ("POST", ["auth", "register"]) => return auth::register(c, req),
         ("POST", ["auth", "login"]) => return auth::login(c, req),
@@ -60,6 +64,8 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("POST", ["spots"]) => spots::create(c, uid, req),
         ("GET", ["spots", id]) => spots::get(c, id_of(id)?),
 
+        ("POST", ["sessions", id, "incidents"]) => incidents::create(c, uid, id_of(id)?, req),
+        ("GET", ["incidents", id]) => incidents::get(c, uid, id_of(id)?),
         ("POST", ["sessions"]) => sessions::create(c, uid, req),
         ("GET", ["sessions", id]) => sessions::get(c, uid, id_of(id)?),
         ("PATCH", ["sessions", id]) => sessions::update(c, uid, id_of(id)?, req),

@@ -14,7 +14,7 @@ import { Screen } from '@/components/screen';
 import { ShakaButton } from '@/components/session-card';
 import { SpotTabBar } from '@/components/tab-bar';
 import { Button, ErrorText, Field, IconButton, Loading, T } from '@/components/ui';
-import { capitalize, clock, compass, CROWD_LABEL, decimal, duration, firstName, initials, joinNames, relativeDay, SYMPTOM_LABEL, WAVE_LABEL } from '@/lib/format';
+import { capitalize, clock, compass, CROWD_LABEL, decimal, duration, firstName, initials, joinNames, relativeDay, WAVE_LABEL } from '@/lib/format';
 import { useQuery } from '@/lib/use-query';
 import { SKY_IMAGES } from '@/lib/weather';
 import { colors, fonts, maxContentWidth, shadowCard } from '@/theme';
@@ -28,7 +28,7 @@ function SessionContent({ id }: { id: number }) {
   const me = useMe();
   const insets = useSafeAreaInsets();
   const q = useQuery(() => api.session(id), `session-${id}`);
-  const [panel, setPanel] = useState<'edit' | 'incident' | null>(null);
+  const [panel, setPanel] = useState<'edit' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const back = () => router.canGoBack() ? router.back() : router.replace('/home');
 
@@ -121,7 +121,7 @@ function SessionContent({ id }: { id: number }) {
             </View>
           </View>
 
-          {mine && <Pressable accessibilityRole="button" accessibilityLabel="Signaler un incident sur l’eau" onPress={() => openPanel('incident')} style={[styles.incident, shadowCard]}>
+          {mine && <Pressable accessibilityRole="button" accessibilityLabel="Signaler un incident sur l’eau" onPress={() => router.push({ pathname: '/incidents/[id]', params: { id: s.id } })} style={[styles.incident, shadowCard]}>
             <View style={styles.incidentIcon}><Icon name="incident" size={20} color={colors.warmInk} strokeWidth={1.9} /></View>
             <View style={{ flex: 1, gap: 3 }}>
               <T v="strong">Signaler un incident sur l’eau</T>
@@ -144,7 +144,6 @@ function SessionContent({ id }: { id: number }) {
       </View>
 
       {panel === 'edit' && mine && <EditSession session={s} error={error} onClose={() => setPanel(null)} onSave={async (body) => { if (await patch(body)) setPanel(null); }} onRemove={remove} />}
-      {panel === 'incident' && mine && <Incident session={s} error={error} onChange={patch} onClose={() => setPanel(null)} />}
 
     </View>
   );
@@ -202,25 +201,6 @@ function EditSession({ session: s, error, onSave, onClose, onRemove }: { session
     <ErrorText error={error} />
     <Button label="Enregistrer les modifications" onPress={save} loading={busy} disabled={!validDuration} />
     <Button kind="ghost" icon="trash" label="Supprimer la session" onPress={onRemove} disabled={busy} />
-  </Sheet>;
-}
-
-function Incident({ session: s, error, onChange, onClose }: { session: Session; error: string | null; onChange: (body: SessionPatch) => Promise<boolean>; onClose: () => void }) {
-  const [dirty, setDirty] = useState(s.water_dirty ?? null);
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    if (busy) return;
-    setBusy(true);
-    try { if (await onChange({ water_dirty: dirty })) onClose(); } finally { setBusy(false); }
-  };
-  return <Sheet title="Signaler un incident sur l’eau" onClose={onClose} busy={busy}>
-    <T v="small">Eau sale, odeur, ou souci de santé après la session. Pas affiché dans le feed.</T>
-    <View style={{ gap: 8 }}><T v="label">Et l’eau ?</T><SegmentedChoice label="Et l’eau ?" options={[{ value: false, label: 'Propre' }, { value: true, label: 'Sale, odeur' }]} value={dirty} onChange={setDirty} disabled={busy} /></View>
-    {s.health_status === 'ok' && !s.health_reports?.length && <T v="small">Tu as indiqué que tout allait bien.</T>}
-    {s.health_reports?.map((r) => <T key={r.id} v="small">Signalé : {r.symptoms.map((x) => SYMPTOM_LABEL[x].toLowerCase()).join(', ')}, depuis le {r.onset_date.split('-').reverse().slice(0, 2).join('/')}</T>)}
-    <ErrorText error={error} />
-    <Button label="Enregistrer l’état de l’eau" onPress={save} loading={busy} />
-    <Button kind="secondary" label="Un souci de santé" disabled={busy} onPress={() => { onClose(); router.push({ pathname: '/health/[id]', params: { id: s.id } }); }} />
   </Sheet>;
 }
 

@@ -1,6 +1,6 @@
 /** Icônes en trait, reprises telles quelles du canvas (viewBox 24). */
 import { Platform } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/theme';
 
@@ -38,7 +38,10 @@ const PATHS = {
     </>
   ),
   shaka: (
-    <Path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11M10 11V9.5a1.5 1.5 0 0 1 3 0V11M13 11v-.5a1.5 1.5 0 0 1 3 0V12M16 11.5V5a1.5 1.5 0 0 1 3 0v8a8 8 0 0 1-8 8h-.5a6 6 0 0 1-5-2.7l-2.2-3.4a1.5 1.5 0 0 1 2.5-1.6L7 15" />
+    <G transform="rotate(-12 12 12)">
+      <Path d="M10 21v-3.6c-1.2-.6-2-1.8-2-3.2V11L5.3 5.2a1.5 1.5 0 0 1 2.7-1.3L10.6 9h4.6a1.6 1.6 0 0 1 1.6 1.6v3h3.8a1.4 1.4 0 0 1 0 2.8h-4c-.4 1-1.2 1.6-2.1 1.8V21" />
+      <Path d="M12.4 9v2.6M14.6 9v2.6" />
+    </G>
   ),
   comment: <Path d="M4 5h16v11H9l-5 4z" />,
   waves: (

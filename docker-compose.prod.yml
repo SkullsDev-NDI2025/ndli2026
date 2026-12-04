@@ -5,6 +5,7 @@ services:
     environment:
       DATABASE_PATH: /data/surf.db
       PORT: "8080"
+      LAUT_ASSOCIATION_TOKEN: ${LAUT_ASSOCIATION_TOKEN:-}
       LAUT_WEB_URL: ${LAUT_WEB_URL:-https://laut.4loop.org}
       WORKERS: ${WORKERS:-4}
       # Origine publique du web (cookie de session). Même site que api.* : SameSite=Lax suffit.

@@ -110,6 +110,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     backgroundColor: colors.paper2,
   },
   actionOn: { backgroundColor: colors.warmSoft, borderWidth: 1.5, borderColor: colors.warm },

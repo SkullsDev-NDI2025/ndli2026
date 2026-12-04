@@ -211,6 +211,7 @@ pub fn serve(conn: &mut Connection, mut rq: Request) {
 
     let mcp = path == "/mcp";
     let private_mcp = path.starts_with("/me/mcp-");
+    let private_incident = path.starts_with("/incidents/") || path.starts_with("/association/");
     let r = if mcp {
         match crate::api::mcp::handle_http(conn, &mut rq) {
             Ok(r) => r,
@@ -232,7 +233,7 @@ pub fn serve(conn: &mut Connection, mut rq: Request) {
     let has_body = body.is_some();
     let mut resp = Response::from_data(body.unwrap_or_default().into_bytes()).with_status_code(r.status);
     resp.add_header(header("Vary", "Origin"));
-    if mcp || private_mcp {
+    if mcp || private_mcp || private_incident {
         resp.add_header(header("Cache-Control", "no-store"));
     }
     if let Some(o) = origin {

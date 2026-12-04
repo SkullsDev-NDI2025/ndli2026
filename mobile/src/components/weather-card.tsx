@@ -78,7 +78,7 @@ export function WeatherCard({ spot, link = true }: { spot: Spot; link?: boolean 
             {link && (
               <View style={styles.more}>
                 <T v="bodyMedium" style={{ color: colors.accent, fontSize: 15 }}>
-                  Prévisions et marée
+                  Prévisions, marée et carte
                 </T>
                 <Icon name="chevronRight" size={20} color={colors.accent} strokeWidth={1.9} />
               </View>

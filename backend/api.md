@@ -803,3 +803,30 @@ l’utilisateur et sa protection CSRF habituelle :
 `ajouter_session` crée ensuite la session et mémorise son ID de façon atomique.
 Une répétition retourne la même session. La visibilité par défaut est `private`.
 Les données de santé ne sont jamais exposées aux outils MCP.
+
+### Signalements d’incident (maquette décembre 2026)
+
+- `POST /sessions/:id/incidents` : propriétaire seulement. Corps :
+  `request_key` (1–80 caractères, même clé lors d’un réessai),
+  `categories` (`water`, `odor`, `waste`, `foam`, `discharge`, `algae`),
+  `notes` (facultatif, 1000 caractères), `contact_allowed` (booléen),
+  `share_identity: true` (accord donné lors de l’envoi),
+  `symptoms` (liste habituelle, facultative), `onset_date` (si symptômes),
+  `health_consent: true` obligatoire si des symptômes sont joints.
+  Au moins une catégorie ou un symptôme. Réponse 201, ou 200 pour un réessai identique ;
+  409 si la clé est réutilisée avec un contenu différent. L’incident et son éventuel
+  rapport santé sont enregistrés dans une seule transaction. Ce consentement santé
+  ponctuel n’active pas le suivi santé global du compte.
+- `GET /incidents/:id` : récapitulatif privé pour le propriétaire, avec le contexte
+  partagé figé au moment de l’envoi (spot, date, heure et identité).
+- `GET /association/incidents?after=ID` : lecture réservée à l’association par
+  `Authorization: Bearer <LAUT_ASSOCIATION_TOKEN>`. Secret serveur distinct, minimum
+  32 caractères, à définir dans l’environnement Compose. Sans configuration : 503 ;
+  les sessions ordinaires et les jetons MCP sont refusés. Pagination : 10 éléments,
+  `items` et `next_after`. L’e-mail est absent sans accord de contact ; seuls les
+  symptômes explicitement joints à cet incident sont inclus. Ne pas exposer ce
+  secret dans une variable `EXPO_PUBLIC_*` ni dans l’application.
+
+Les incidents ne sont jamais ajoutés au feed ni aux outils MCP. Leur suppression
+suit celle de la session/du compte. Le stockage utilise `009_incidents.sql`.
+Aucun envoi d’e-mail automatique ni upload d’image : les photos restent reportées.

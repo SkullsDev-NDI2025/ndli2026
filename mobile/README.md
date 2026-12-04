@@ -90,7 +90,6 @@ src/
 - **Notifications.** La cloche du Feed affiche le nombre de notifications non lues. Le centre permet de consulter les nouveaux abonnés, shakas, commentaires, tags et rappels santé, puis de marquer une notification ou toutes comme lues. Les rappels sont calculés à l’ouverture, à J+1 et J+2/J+3 (jours UTC) avec consentement santé ; aucun push n’est envoyé. Le compteur est rechargé au retour sur le Feed et au tirage manuel.
 - **Pas encore fait :** photos de session et notifications push.
 
-
 Les commentaires s’ouvrent dans une feuille native Expo Router (`formSheet`,
 positions 55 % et 90 %, poignée native). La saisie et le bouton d’envoi restent
 hors de la liste défilante ; `KeyboardAvoidingView` ajuste le pied sur iOS.

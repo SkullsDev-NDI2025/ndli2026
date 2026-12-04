@@ -165,3 +165,16 @@ export type McpAction = {
   executed_at: string | null;
   session_id: number | null;
 };
+
+
+export type IncidentCategory = 'water' | 'odor' | 'waste' | 'foam' | 'discharge' | 'algae';
+export type NewIncident = {
+  request_key: string; categories: IncidentCategory[]; notes?: string;
+  contact_allowed: boolean; share_identity: true;
+  symptoms: Symptom[]; onset_date?: string; health_consent: boolean;
+};
+export type IncidentReport = {
+  context: { spot: Spot; session_date: string; start_time: string | null };
+  id: number; session_id: number; categories: IncidentCategory[]; notes: string | null;
+  contact_allowed: boolean; created_at: string; has_health_report: boolean;
+};
