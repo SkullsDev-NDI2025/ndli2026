@@ -1,4 +1,5 @@
 *.zip
+/.env
 backend/target/
 */**/.env.*
 
@@ -6,3 +7,4 @@ backend/target/
 *.jks
 *.keystore
 *.b64
+credentials-laut-app.json

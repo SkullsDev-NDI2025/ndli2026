@@ -5,6 +5,12 @@ services:
     environment:
       DATABASE_PATH: /data/surf.db
       PORT: "8080"
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-laut-app}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
       LAUT_ASSOCIATION_TOKEN: ${LAUT_ASSOCIATION_TOKEN:-}
       LAUT_WEB_URL: ${LAUT_WEB_URL:-https://laut.4loop.org}
       WORKERS: ${WORKERS:-4}
