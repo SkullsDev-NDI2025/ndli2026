@@ -7,6 +7,8 @@ node_modules/
 .expo/
 dist/
 web-build/
+public/maps/maplibre-gl-worker-*.mjs
+public/maps/LICENSE-maplibre-gl.txt
 expo-env.d.ts
 
 # Native

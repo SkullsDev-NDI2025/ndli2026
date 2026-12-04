@@ -1,6 +1,6 @@
 /** Briques d’interface communes (typo, boutons, puces, cartes), d’après le canvas. */
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -194,7 +194,7 @@ export function Avatar({ name, size = 42, warm }: { name: string; size?: number;
   );
 }
 
-export function Field({ label, hint, style, ...rest }: TextInputProps & { label: string; hint?: string }) {
+export function Field({ label, hint, style, inputRef, ...rest }: TextInputProps & { label: string; hint?: string; inputRef?: Ref<ComponentRef<typeof TextInput>> }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={styles.fieldHead}>
@@ -202,6 +202,7 @@ export function Field({ label, hint, style, ...rest }: TextInputProps & { label:
         {hint && <T v="caption">{hint}</T>}
       </View>
       <TextInput
+        ref={inputRef}
         placeholderTextColor={colors.muted}
         style={[styles.input, rest.multiline && styles.inputMultiline, style]}
         {...rest}

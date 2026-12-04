@@ -1,5 +1,5 @@
 /** Trouver des potes : recherche, suivre / ne plus suivre. Amis = suivi mutuel. */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,6 +11,8 @@ import { Avatar, Button, ErrorText, IconButton, T } from '@/components/ui';
 import { colors, fonts, radius } from '@/theme';
 
 export default function Friends() {
+  const { user } = useLocalSearchParams<{ user?: string }>();
+  const target = user && Number.isSafeInteger(Number(user)) && Number(user) > 0 ? Number(user) : undefined;
   const [q, setQ] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +20,7 @@ export default function Friends() {
   useEffect(() => {
     let alive = true;
     const t = setTimeout(() => {
-      (q.trim() ? api.searchUsers(q.trim()) : api.following())
+      (q.trim() ? api.searchUsers(q.trim()) : target ? api.user(target).then((u) => [u]) : api.following())
         .then((u) => alive && (setUsers(u), setError(null)))
         .catch((e) => alive && setError(e.message));
     }, 200);
@@ -26,7 +28,7 @@ export default function Friends() {
       alive = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, target]);
 
   const toggle = async (u: User) => {
     try {
@@ -62,7 +64,7 @@ export default function Friends() {
         />
       </View>
       <T v="caption" style={{ paddingHorizontal: 4, paddingVertical: 10 }}>
-        {q.trim() ? 'Résultats' : 'Les gens que tu suis'} · vous êtes potes quand vous vous suivez tous les deux
+        {q.trim() ? 'Résultats' : target ? 'Ce surfeur' : 'Les gens que tu suis'} · vous êtes potes quand vous vous suivez tous les deux
       </T>
       <ErrorText error={error} />
       <FlatList

@@ -16,6 +16,7 @@ const PATHS = {
   wind: <Path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h6" />,
   thermometer: <><Path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Z" /><Path d="M12 8v9" /></>,
   sun: <><Circle cx={12} cy={12} r={4} /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" /></>,
+  settings: <><Path d="M10 2h4l.6 3.1 1.3.8 3-1 2 3.4-2.4 2.1v3.2l2.4 2.1-2 3.4-3-1-1.3.8L14 22h-4l-.6-3.1-1.3-.8-3 1-2-3.4 2.4-2.1v-3.2L3.1 8.3l2-3.4 3 1 1.3-.8z" /><Circle cx={12} cy={12} r={3.2} /></>,
   arrow: <Path d="M5 12h14M14 7l5 5-5 5" />,
   chevronDown: <Path d="M6 9l6 6 6-6" />,
   chevronRight: <Path d="M9 6l6 6-6 6" />,

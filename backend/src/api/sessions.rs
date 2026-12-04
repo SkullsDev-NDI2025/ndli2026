@@ -486,7 +486,14 @@ fn ensure_consent(c: &Connection, uid: i64) -> Result<(), ApiError> {
 /// Remplace les tags d'une session. On ne peut taguer que ses amis (suivi mutuel).
 fn set_tags(c: &Connection, uid: i64, sid: i64, ids: &[i64]) -> Result<(), ApiError> {
     validate::ensure(ids.len() <= MAX_TAGS, format!("at most {MAX_TAGS} tagged users"))?;
-    c.execute("DELETE FROM session_tags WHERE session_id = ?1", [sid])?;
+    // Garder les tags inchangés pour préserver leur notification et son statut lu.
+    let existing: Vec<i64> = c.prepare("SELECT user_id FROM session_tags WHERE session_id = ?1")?
+        .query_map([sid], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for id in existing {
+        if !ids.contains(&id) {
+            c.execute("DELETE FROM session_tags WHERE session_id = ?1 AND user_id = ?2", [sid, id])?;
+        }
+    }
     for &id in ids {
         validate::ensure(views::are_friends(c, uid, id)?, format!("user {id} is not your friend"))?;
         c.execute("INSERT OR IGNORE INTO session_tags (session_id, user_id) VALUES (?1, ?2)", [sid, id])?;

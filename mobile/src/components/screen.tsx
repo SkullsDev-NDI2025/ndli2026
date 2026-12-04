@@ -1,5 +1,5 @@
 /** Conteneur d’écran : zone sûre, défilement, clavier, pied de page fixe (bouton principal). */
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
   type StyleProp,
+  type ScrollViewProps,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
@@ -22,6 +23,7 @@ type Props = {
   footer?: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  scrollViewProps?: Pick<ScrollViewProps, 'onScroll' | 'onLayout' | 'scrollEventThrottle'> & { ref?: Ref<ComponentRef<typeof ScrollView>> };
   edges?: Edge[];
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -33,12 +35,14 @@ export function Screen({
   footer,
   scroll = true,
   contentStyle,
+  scrollViewProps,
   edges = ['top', 'bottom'],
   refreshing,
   onRefresh,
 }: Props) {
   const body = scroll ? (
     <ScrollView
+      {...scrollViewProps}
       style={styles.flex}
       contentContainerStyle={[styles.content, contentStyle]}
       // SafeAreaView gère déjà les marges de sécurité.

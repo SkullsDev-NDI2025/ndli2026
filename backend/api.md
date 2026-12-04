@@ -1,6 +1,6 @@
 # API surf — référence
 
-API JSON du backend (`backend/`). Elle couvre tout ce dont l'app a besoin, sauf les photos et les notifications, pas encore prises en charge.
+API JSON du backend (`backend/`). Elle couvre tout ce dont l'app a besoin, sauf les photos et l’envoi de notifications push, pas encore pris en charge.
 
 - [Démarrer](#démarrer)
 - [Conventions](#conventions)
@@ -687,7 +687,7 @@ Le taux de symptômes se calcule sur les sessions où le surfeur a répondu : `s
 | Ma session                           | `GET /sessions/:id`, `PATCH` (Modifier, incident sur l'eau), `GET …/comments`       |
 | Session d'un pote                    | `GET /sessions/:id`, shaka, `GET/POST …/comments`                                   |
 
-**Pas encore pris en charge :** photos de session (stockage à décider), notifications (cloche du Feed).
+**Pas encore pris en charge :** photos de session (stockage à décider), envoi push (APNs/FCM/Expo). La cloche et le centre de notifications internes sont disponibles.
 
 ## Version terminal (curl)
 
@@ -726,3 +726,51 @@ location /__tty/ {
 ```
 
 Derrière Cloudflare, le backend lit l'adresse du client dans `CF-Connecting-IP` (sinon `X-Real-IP`).
+
+## Notifications internes
+
+Toutes ces routes exigent une session et ne renvoient que les notifications du destinataire.
+Le transport Bearer ou cookie HttpOnly et la protection CSRF sont les mêmes que pour les autres routes.
+
+| Méthode | Route | Réponse |
+| --- | --- | --- |
+| GET | `/me/notifications?before=<id>` | `{items, unread_count, next_before}` (30 éléments maximum) |
+| GET | `/me/notifications/unread-count` | `{unread_count}` |
+| PATCH | `/me/notifications/:id/read` | 204, idempotent ; 404 pour une notification inaccessible |
+| POST | `/me/notifications/read-all` | Corps `{through_id: <dernier_id_affiché>}`, réponse 204 |
+
+Une notification contient `id`, `kind` (`shaka`, `comment`, `tag`, `health_reminder`, `follow`),
+`actor` (`{id, display_name}` ou null), `session_id`, `spot_name`, `session_date`,
+`reminder_hours` (24/48 ou null), `created_at` et `read_at` (null = non lue).
+`next_before` vaut null en fin de pagination. `unread_count` compte aussi les éléments
+hors de la page actuelle. `through_id` empêche « tout marquer comme lu » d’acquitter
+une notification arrivée après l’affichage.
+
+Les shakas, commentaires et nouveaux tags créent leur notification dans la même
+transaction, sans auto-notification ni doublon lors d’une requête répétée.
+Le retrait d’un shaka/tag, la suppression d’un commentaire, d’une session ou du
+compte concerné nettoient les notifications associées. Les tags inchangés lors
+d’une modification conservent leur état de lecture. La visibilité des sessions
+est revérifiée à chaque lecture.
+
+Les rappels santé sont créés **à la consultation de la cloche ou de la liste**,
+avec consentement actif et sans réponse santé, selon la fenêtre existante de
+`/me/health-checks` : J+1 (24), puis J+2/J+3 (48), en jours calendaires UTC.
+Ce sont des repères de jours, pas un envoi chronométré à l’heure exacte de fin
+de session. Seul le rappel actuel reste visible ; celui à 48 remplace celui à 24.
+Une réponse santé ou le retrait du consentement supprime les rappels. Aucune
+information de santé n’est communiquée aux autres utilisateurs.
+
+La migration `005_notifications.sql` ajoute la table, les index et les triggers.
+Elle n’importe pas d’anciennes réactions. Le compteur se recharge quand le Feed
+reprend le focus et lors d’une actualisation manuelle. L’envoi push et les jetons
+d’appareil ne font pas partie de cette implémentation.
+
+
+Un nouveau suivi crée une notification `follow` pour la personne suivie, sans
+attendre que le suivi soit réciproque. `session_id`, `spot_name` et `session_date`
+sont null pour ce type ; `actor` contient la personne qui suit. Une requête répétée
+n’ajoute aucun doublon et ne réinitialise pas la lecture. Ne plus suivre supprime
+la notification correspondante. La migration `006_follow_notifications.sql`
+préserve les notifications déjà enregistrées, leurs identifiants et `read_at`.
+La notification ouvre `/friends?user=<actor.id>`, où le destinataire peut suivre aussi.

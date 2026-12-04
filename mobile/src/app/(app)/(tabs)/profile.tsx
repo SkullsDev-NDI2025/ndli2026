@@ -89,7 +89,7 @@ export default function Profile() {
             <Image source={require('@/assets/images/lit.png')} style={styles.avatarTexture} contentFit="cover" />
             <T style={styles.initials}>{initials(me.display_name)}</T>
           </View>
-          <IconButton icon="sun" label="Réglages du profil" onPress={() => setSettings(true)} style={{ backgroundColor: colors.paper2 }} />
+          <IconButton icon="settings" label="Réglages du profil" onPress={() => setSettings(true)} style={{ backgroundColor: colors.paper2 }} />
         </View>
         <View style={{ gap: 4 }}>
           <T v="title">{me.display_name}</T>

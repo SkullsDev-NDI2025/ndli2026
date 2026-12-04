@@ -11,6 +11,7 @@ import type {
   Me,
   MyStats,
   NewSession,
+  NotificationsPage,
   Session,
   SessionPatch,
   Shakas,
@@ -122,6 +123,10 @@ export const api = {
   myStats: (year?: number) => get<MyStats>(`/me/stats${qs({ year })}`),
   mySessions: (before?: number) => get<Session[]>(`/me/sessions${qs({ before })}`),
   pendingHealthChecks: () => get<Session[]>('/me/health-checks'),
+  notifications: (before?: number) => get<NotificationsPage>(`/me/notifications${qs({ before })}`),
+  unreadNotifications: () => get<{ unread_count: number }>('/me/notifications/unread-count'),
+  readNotification: (id: number) => patch<void>(`/me/notifications/${id}/read`, {}),
+  readAllNotifications: (through_id: number) => post<void>('/me/notifications/read-all', { through_id }),
 
   feed: (before?: number) => get<Session[]>(`/feed${qs({ before })}`),
 
@@ -145,6 +150,7 @@ export const api = {
   comment: (id: number, body: string) => post<Comment>(`/sessions/${id}/comments`, { body }),
   deleteComment: (id: number) => del(`/comments/${id}`),
 
+  user: (id: number) => get<User>(`/users/${id}`),
   searchUsers: (q: string) => get<User[]>(`/users${qs({ q })}`),
   follow: (id: number) => post<User>(`/users/${id}/follow`),
   unfollow: (id: number) => del(`/users/${id}/follow`),

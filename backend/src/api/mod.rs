@@ -1,6 +1,7 @@
 //! Routage et logique métier.
 
 mod auth;
+mod notifications;
 mod profile;
 mod reactions;
 mod sessions;
@@ -12,6 +13,8 @@ mod validate;
 mod views;
 #[cfg(test)]
 mod onboarding_tests;
+#[cfg(test)]
+mod notifications_tests;
 
 use rusqlite::Connection;
 use serde_json::json;
@@ -40,6 +43,10 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("GET", ["me", "stats"]) => profile::stats(c, uid, req),
         ("GET", ["me", "sessions"]) => sessions::of_user(c, uid, uid, req),
         ("GET", ["me", "health-checks"]) => sessions::pending_health_checks(c, uid),
+        ("GET", ["me", "notifications"]) => notifications::list(c, uid, req),
+        ("GET", ["me", "notifications", "unread-count"]) => notifications::unread_count(c, uid),
+        ("POST", ["me", "notifications", "read-all"]) => notifications::read_all(c, uid, req),
+        ("PATCH", ["me", "notifications", id, "read"]) => notifications::mark_read(c, uid, id_of(id)?),
 
         ("GET", ["feed"]) => sessions::feed(c, uid, req),
 

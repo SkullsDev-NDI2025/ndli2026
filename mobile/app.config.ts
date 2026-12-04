@@ -48,6 +48,7 @@ export default (): ExpoConfig => ({
   plugins: [
     "expo-router",
     "expo-secure-store",
+    "@maplibre/maplibre-react-native",
     ["expo-dev-client", { launchMode: "most-recent" }],
     [
       "expo-splash-screen",
@@ -62,6 +63,9 @@ export default (): ExpoConfig => ({
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
+  },
+  runtimeVersion: {
+    policy: "appVersion",
   },
   extra: {
     eas: {

@@ -2,22 +2,22 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api/client';
-import type { Comment, Crowd, Session, SessionPatch } from '@/api/types';
+import type { Crowd, Session, SessionPatch } from '@/api/types';
 import { useMe } from '@/auth/session';
 import { Icon } from '@/components/icon';
 import { SegmentedChoice, WaveRating } from '@/components/review-controls';
 import { Screen } from '@/components/screen';
 import { ShakaButton } from '@/components/session-card';
 import { SpotTabBar } from '@/components/tab-bar';
-import { Avatar, Button, ErrorText, Field, IconButton, Loading, T } from '@/components/ui';
+import { Button, ErrorText, Field, IconButton, Loading, T } from '@/components/ui';
 import { capitalize, clock, compass, CROWD_LABEL, decimal, duration, firstName, initials, joinNames, relativeDay, SYMPTOM_LABEL, WAVE_LABEL } from '@/lib/format';
 import { useQuery } from '@/lib/use-query';
 import { SKY_IMAGES } from '@/lib/weather';
-import { colors, fonts, maxContentWidth, radius, shadowCard } from '@/theme';
+import { colors, fonts, maxContentWidth, shadowCard } from '@/theme';
 
 export default function SessionDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,8 +28,7 @@ function SessionContent({ id }: { id: number }) {
   const me = useMe();
   const insets = useSafeAreaInsets();
   const q = useQuery(() => api.session(id), `session-${id}`);
-  const comments = useQuery(() => api.comments(id), `comments-${id}`);
-  const [panel, setPanel] = useState<'edit' | 'incident' | 'comments' | null>(null);
+  const [panel, setPanel] = useState<'edit' | 'incident' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const back = () => router.canGoBack() ? router.back() : router.replace('/home');
 
@@ -136,7 +135,7 @@ function SessionContent({ id }: { id: number }) {
               <View style={styles.shakaCount}><Icon name="shaka" size={18} color={colors.warmInk} /><T v="strong" style={{ fontSize: 14, color: colors.warmInk }}>{s.shakas.count}</T></View>
               <T v="small" style={{ flex: 1 }}>{s.shakas.recent.length ? `Shakas de ${joinNames(s.shakas.recent.map((u) => firstName(u.display_name)))}${s.shakas.count > s.shakas.recent.length ? ' et d’autres' : ''}` : `${s.shakas.count} shaka${s.shakas.count > 1 ? 's' : ''}`}</T>
             </View> : <ShakaButton key={`${s.id}-${s.shakas.count}`} session={s} />}
-            {(!mine || s.comment_count > 0) && <Pressable accessibilityRole="button" accessibilityLabel={`Voir les commentaires, ${s.comment_count}`} onPress={() => openPanel('comments')} style={styles.commentButton}>
+            {(!mine || s.comment_count > 0) && <Pressable accessibilityRole="button" accessibilityLabel={`Voir les commentaires, ${s.comment_count}`} onPress={() => router.push({ pathname: '/comments/[id]', params: { id: s.id } })} style={styles.commentButton}>
               <Icon name="comment" size={18} /><T v="bodyMedium" style={{ fontSize: 15 }}>{s.comment_count}</T>
             </Pressable>}
           </View>
@@ -146,10 +145,7 @@ function SessionContent({ id }: { id: number }) {
 
       {panel === 'edit' && mine && <EditSession session={s} error={error} onClose={() => setPanel(null)} onSave={async (body) => { if (await patch(body)) setPanel(null); }} onRemove={remove} />}
       {panel === 'incident' && mine && <Incident session={s} error={error} onChange={patch} onClose={() => setPanel(null)} />}
-      {panel === 'comments' && <Sheet title="Commentaires" onClose={() => setPanel(null)}>
-        <ErrorText error={comments.error} />
-        <Comments sessionId={s.id} items={comments.data ?? []} onChange={() => { void comments.reload(); void q.reload(); }} />
-      </Sheet>}
+
     </View>
   );
 }
@@ -228,62 +224,6 @@ function Incident({ session: s, error, onChange, onClose }: { session: Session; 
   </Sheet>;
 }
 
-function Comments({ sessionId, items, onChange }: { sessionId: number; items: Comment[]; onChange: () => void }) {
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const send = async () => {
-    if (!body.trim()) return;
-    setBusy(true);
-    try {
-      await api.comment(sessionId, body.trim());
-      setBody('');
-      onChange();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <View style={{ gap: 10 }}>
-      {items.map((c) => (
-        <View key={c.id} style={styles.comment}>
-          <Avatar name={c.user.display_name} size={30} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="label">{c.user.display_name}</T>
-            <T>{c.body}</T>
-          </View>
-          {c.can_delete && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Supprimer le commentaire"
-              hitSlop={8}
-              onPress={async () => {
-                await api.deleteComment(c.id).catch(() => {});
-                onChange();
-              }}>
-              <Icon name="trash" size={18} color={colors.muted} />
-            </Pressable>
-          )}
-        </View>
-      ))}
-      <View style={styles.composer}>
-        <TextInput
-          value={body}
-          onChangeText={setBody}
-          placeholder="Ajouter un commentaire…"
-          placeholderTextColor={colors.muted}
-          style={styles.composerInput}
-          maxLength={1000}
-          multiline
-          accessibilityLabel="Commentaire"
-        />
-        <IconButton icon="comment" label="Envoyer le commentaire" onPress={busy ? undefined : send} />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
   page: { flex: 1, width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
@@ -316,7 +256,4 @@ const styles = StyleSheet.create({
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(14,31,44,0.42)' },
   sheet: { width: '100%', maxWidth: maxContentWidth, maxHeight: '90%', alignSelf: 'center', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.paper, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 20, paddingBottom: 12 },
-  comment: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  composerInput: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, borderRadius: radius.inner, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.light, fontFamily: fonts.body, fontSize: 16, color: colors.ink },
 });

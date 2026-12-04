@@ -107,6 +107,33 @@ export type MyStats = {
 /** `token` est absent sur le web : la session y est un cookie HttpOnly. */
 export type AuthResponse = { token?: string; user: Me };
 
+type NotificationBase = {
+  id: number;
+  reminder_hours: 24 | 48 | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type AppNotification = NotificationBase & ({
+  kind: 'shaka' | 'comment' | 'tag' | 'health_reminder';
+  session_id: number;
+  actor: UserRef | null;
+  spot_name: string;
+  session_date: string;
+} | {
+  kind: 'follow';
+  session_id: null;
+  actor: UserRef;
+  spot_name: null;
+  session_date: null;
+});
+
+export type NotificationsPage = {
+  items: AppNotification[];
+  unread_count: number;
+  next_before: number | null;
+};
+
 export type NewSession = {
   spot_id?: number;
   session_date?: string;

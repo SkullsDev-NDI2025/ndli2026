@@ -77,4 +77,12 @@ src/
 - **Authentification.** Sur iOS et Android, le jeton est gardé dans SecureStore (Keychain / Keystore). Sur le web, l’API pose un cookie HttpOnly, et rien n’est stocké en JavaScript.
 - **Météo.** L’app appelle Open-Meteo directement, avec un cache de 15 min. La licence CC BY 4.0 impose d’afficher « Données météo : Open-Meteo.com » sous chaque donnée météo. La marée est une estimation du modèle, peu précise près des côtes. Le passage côté backend (cache partagé) est prévu.
 - **Design.** Couleurs, polices (Funnel Display / Funnel Sans) et images aériennes viennent du canvas « App surf : design ». Les couleurs oklch y sont converties en hex dans `src/theme.ts`.
-- **Pas encore fait :** photos de session, notifications (rappel santé à 24/48 h).
+- **Carte des spots.** MapLibre affiche les données OpenStreetMap d’OpenFreeMap, sans clé API. Le style commun `assets/maps/laut.json` conserve l’eau, les routes et les lieux et ne charge aucune couche de végétation ou de relief. Les attributions restent visibles. Le module natif `@maplibre/maplibre-react-native` demande une nouvelle compilation Android/iOS ; les anciens binaires proposent d’ouvrir la carte externe. La version passe à `1.0.1` pour séparer ce nouveau binaire des mises à jour du runtime `1.0.0` (`runtimeVersion: appVersion`). Sur le web, `postinstall` prépare automatiquement le worker MapLibre dans `public/maps/` ; après une installation avec `--ignore-scripts`, lancer `node scripts/prepare-map-worker.cjs` avant l’export web.
+- **Notifications.** La cloche du Feed affiche le nombre de notifications non lues. Le centre permet de consulter les nouveaux abonnés, shakas, commentaires, tags et rappels santé, puis de marquer une notification ou toutes comme lues. Les rappels sont calculés à l’ouverture, à J+1 et J+2/J+3 (jours UTC) avec consentement santé ; aucun push n’est envoyé. Le compteur est rechargé au retour sur le Feed et au tirage manuel.
+- **Pas encore fait :** photos de session et notifications push.
+
+
+Les commentaires s’ouvrent dans une feuille native Expo Router (`formSheet`,
+positions 55 % et 90 %, poignée native). La saisie et le bouton d’envoi restent
+hors de la liste défilante ; `KeyboardAvoidingView` ajuste le pied sur iOS.
+Aucune bibliothèque de bottom sheet supplémentaire n’est utilisée.

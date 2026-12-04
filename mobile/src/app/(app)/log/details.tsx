@@ -1,7 +1,7 @@
 /** Log, étape 2 : titre, potes, description, photos (maquette "Log 2 : photos et potes"). */
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { api } from '@/api/client';
 import type { User } from '@/api/types';
@@ -12,6 +12,7 @@ import { Screen } from '@/components/screen';
 import { Button, Card, ErrorText, Field, T } from '@/components/ui';
 import { daysAgo, duration, firstName, initials, relativeDay } from '@/lib/format';
 import { useLogDraft } from '@/lib/log-draft';
+import { useInputScroll } from '@/lib/use-input-scroll';
 import { getWeather, toConditions } from '@/lib/weather';
 import { colors, fonts } from '@/theme';
 
@@ -31,6 +32,9 @@ function defaultTitle(spotName: string, ago: number) {
 
 export default function LogDetails() {
   const { draft, update } = useLogDraft();
+  const keyboardScroll = useInputScroll();
+  const titleInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const notesInput = useRef<ComponentRef<typeof TextInput>>(null);
   const { refreshMe } = useSession();
   const [friends, setFriends] = useState<User[]>([]);
   const [busy, setBusy] = useState<'save' | 'skip' | null>(null);
@@ -84,6 +88,7 @@ export default function LogDetails() {
 
   return (
     <Screen
+      scrollViewProps={keyboardScroll.scrollViewProps}
       header={<LogHeader step={2} mode="back" />}
       contentStyle={{ paddingTop: 24, gap: 22 }}
       footer={
@@ -101,7 +106,8 @@ export default function LogDetails() {
         </T>
       </View>
 
-      <Field label="Titre" value={draft.title} onChangeText={(title) => update({ title })} maxLength={80} />
+      <Field label="Titre" value={draft.title} onChangeText={(title) => update({ title })} maxLength={80}
+        inputRef={titleInput} onFocus={() => keyboardScroll.focus(titleInput.current)} onBlur={() => keyboardScroll.blur(titleInput.current)} />
 
       <View style={{ gap: 10 }}>
         <T v="label" style={{ paddingHorizontal: 4 }}>
@@ -140,6 +146,10 @@ export default function LogDetails() {
 
       <Field
         label="Description"
+        inputRef={notesInput}
+        onFocus={() => keyboardScroll.focus(notesInput.current)}
+        onBlur={() => keyboardScroll.blur(notesInput.current)}
+        onContentSizeChange={keyboardScroll.reveal}
         hint="Facultatif"
         value={draft.notes}
         onChangeText={(notes) => update({ notes })}
