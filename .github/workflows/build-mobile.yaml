@@ -83,11 +83,26 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Le secret $v est vide ou absent (il doit être un secret de dépôt)."
+              exit 1
+            fi
+          done
+
           echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "keystore: $(wc -c < "$RUNNER_TEMP/upload.jks") octets"
-          keytool -list -keystore "$RUNNER_TEMP/upload.jks" \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            -alias "$ANDROID_KEY_ALIAS" > /dev/null
+
+          # `keytool` écrit aussi ses erreurs sur stdout : les afficher au lieu de les jeter.
+          if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/keytool.txt" 2>&1; then
+            cat "$RUNNER_TEMP/keytool.txt"
+            echo "::error::Keystore refusé : vérifier ANDROID_KEYSTORE_PASSWORD et ANDROID_KEY_ALIAS. Sur un keystore PKCS12, ANDROID_KEY_PASSWORD doit être identique à ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/keytool.txt"
+
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
       - name: Generate native Android project
