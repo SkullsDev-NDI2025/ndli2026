@@ -49,6 +49,23 @@ Pour un autre environnement web, surcharger `EXPO_PUBLIC_WEB_API_URL` dans
 `.env.local` et autoriser l’origine exacte de la page dans `CORS_ORIGINS` côté API.
 Redémarrer Metro après un changement de variables d’environnement.
 
+## APK de production (CI)
+
+`.github/workflows/build-mobile.yaml` construit un APK `arm64-v8a` signé à chaque push sur `main` (si `mobile/` change) et à chaque release publiée ; sur une release il est attaché aux fichiers de la release, sinon il reste un artifact Actions (conservé 30 jours).
+
+La signature est injectée par [`plugins/withAndroidSigning.js`](plugins/withAndroidSigning.js) : sans `ANDROID_KEYSTORE_PATH`, la release reste signée avec la clé debug. Pour un build local signé :
+
+```sh
+export ANDROID_KEYSTORE_PATH=/chemin/vers/upload.jks
+export ANDROID_KEYSTORE_PASSWORD=...
+export ANDROID_KEY_ALIAS=upload
+export ANDROID_KEY_PASSWORD=...
+npx expo prebuild --platform android --clean
+cd android && ./gradlew assembleRelease
+```
+
+Secrets GitHub attendus : `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Le `versionCode` vient de `ANDROID_VERSION_CODE` (numéro de run en CI) et doit toujours augmenter, sinon Android refuse d'installer l'APK par-dessus le précédent.
+
 ## Vérifier
 
 ```sh

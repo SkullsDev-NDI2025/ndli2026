@@ -125,7 +125,7 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Renseigner `IMAGE_TAG` et `CORS_ORIGINS`, et garder `COOKIE_SECURE=true` derrière HTTPS. Les builds mobiles passent par EAS (`mobile/eas.json`, profils development / preview / production) ; un APK Android de production est aussi construit par la CI à chaque push sur `main` et à chaque release.
+Renseigner `IMAGE_TAG` et `CORS_ORIGINS`, et garder `COOKIE_SECURE=true` derrière HTTPS. Les builds mobiles passent par EAS (`mobile/eas.json`, profils development / preview / production) ; un APK Android de production signé est aussi construit par la CI à chaque push sur `main` et à chaque release publiée, et attaché aux fichiers de cette release.
 
 ---
 

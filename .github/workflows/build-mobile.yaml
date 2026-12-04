@@ -11,12 +11,14 @@ on:
     types: [published]
   workflow_dispatch:
 
+# `contents: write` : nécessaire pour attacher l'APK aux fichiers de la release.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  # Une release ne doit jamais être annulée en pleine signature / upload.
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   apk:
@@ -34,6 +36,13 @@ jobs:
       EXPO_PUBLIC_ENV_NAME: production
       APP_VARIANT: production
       EXPO_PUBLIC_API_URL: https://api.laut.4loop.org
+      # versionCode strictement croissant : Android refuse d'installer un APK
+      # dont le versionCode est inférieur ou égal à celui déjà installé.
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      # Lues par mobile/plugins/withAndroidSigning.js (injecté dans build.gradle).
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
     steps:
       # The native build needs >15 GB; drop preinstalled toolchains we never use.
@@ -67,6 +76,20 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
+      # Décode la keystore (base64) et vérifie qu'elle correspond au mot de passe
+      # et à l'alias : on échoue ici plutôt qu'au milieu du build Gradle.
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "keystore: $(wc -c < "$RUNNER_TEMP/upload.jks") octets"
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" > /dev/null
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
 
@@ -77,10 +100,47 @@ jobs:
         timeout-minutes: 45
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
-      - name: Upload APK
+      # Garde-fou : sans ça, un APK signé avec la clé debug peut être publié sans
+      # que personne ne s'en aperçoive (et il ne pourra jamais remplacer un APK signé).
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK=$(ls android/app/build/outputs/apk/release/*.apk)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::APK signé avec la clé debug : le plugin de signature n'a pas été appliqué"
+            exit 1
+          fi
+
+      - name: Stage APK
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            SUFFIX="${{ github.event.release.tag_name }}"
+          else
+            SUFFIX="$(node -p "require('./package.json').version")-${{ github.run_number }}"
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp android/app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/dist/laut-${SUFFIX}-arm64-v8a.apk"
+          ls -lh "$GITHUB_WORKSPACE/dist"
+
+      - name: Remove signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: surf-android-${{ github.sha }}
-          path: mobile/android/app/build/outputs/apk/release/*.apk
+          name: laut-android-${{ github.ref_name }}
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # La réponse à « est-ce que l'APK est attaché à la release » : c'est ce step.
+      - name: Attach APK to GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "$GITHUB_WORKSPACE"/dist/*.apk --clobber

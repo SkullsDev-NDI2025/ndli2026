@@ -1,3 +1,8 @@
 *.zip
 backend/target/
 */**/.env.*
+
+# Clés de signature Android (ne jamais versionner)
+*.jks
+*.keystore
+*.b64

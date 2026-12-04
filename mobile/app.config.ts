@@ -33,6 +33,9 @@ export default (): ExpoConfig => ({
   },
   android: {
     package: appId,
+    // Numéro croissant fourni par la CI (numéro de run) : Android refuse
+    // d'installer un APK dont le versionCode est <= à celui déjà installé.
+    versionCode: getVersionCode(),
     adaptiveIcon: {
       backgroundColor: "#B7DEE7",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -59,6 +62,8 @@ export default (): ExpoConfig => ({
       },
     ],
     ["expo-location", { locationWhenInUsePermission: LOCATION_PERMISSION }],
+    // Signature release par keystore (CI) ; voir plugins/withAndroidSigning.js.
+    "./plugins/withAndroidSigning",
   ],
   experiments: {
     typedRoutes: true,
@@ -91,6 +96,16 @@ function getAppName() {
   if (envname === "development") return "Laut (Dev)"
   if (envname === "preview") return "Laut (Preview)"
   return "Laut"
+}
+
+function getVersionCode(): number {
+  const raw = process.env.ANDROID_VERSION_CODE
+  if (!raw) return 1
+  const code = Number(raw)
+  if (!Number.isInteger(code) || code < 1) {
+    throw new Error(`ANDROID_VERSION_CODE invalide : ${raw}`)
+  }
+  return code
 }
 
 function getUniqueIdentifier() {
