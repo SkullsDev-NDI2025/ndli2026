@@ -63,6 +63,8 @@ export type HealthReport = {
   created_at: string;
 };
 
+export type SessionPhoto = { id: number; url: string; width: number; height: number; byte_size: number };
+
 export type Session = {
   id: number;
   user: UserRef;

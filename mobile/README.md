@@ -111,3 +111,11 @@ Les commentaires s’ouvrent dans une feuille native Expo Router (`formSheet`,
 positions 55 % et 90 %, poignée native). La saisie et le bouton d’envoi restent
 hors de la liste défilante ; `KeyboardAvoidingView` ajuste le pied sur iOS.
 Aucune bibliothèque de bottom sheet supplémentaire n’est utilisée.
+
+### Photos de session
+
+Le Log permet de choisir jusqu’à 4 photos, de voir leurs aperçus et de les retirer avant validation. La fiche de session affiche une galerie avec agrandissement ; son propriétaire peut ajouter et supprimer des photos. Les envois interrompus peuvent être réessayés sans dupliquer les images déjà enregistrées.
+
+`expo-image-picker` et `expo-image-manipulator` préparent des JPEG de 1 600 px maximum et de 1 Mio maximum, séquentiellement pour limiter la mémoire. L’API vérifie et réencode les images avant de les stocker dans RustFS. Les photos suivent la visibilité de la session.
+
+La version `1.0.2` ajoute ces modules natifs : reconstruire le development build (`EXPO_PUBLIC_ENV_NAME=development npx expo prebuild --platform ios`, puis `yarn ios --device`, ou l’équivalent Android). Le runtime basé sur la version de l’app évite d’envoyer ces modules aux anciens binaires par mise à jour OTA. Les clés S3 restent dans le `.env` racine, jamais dans l’app.

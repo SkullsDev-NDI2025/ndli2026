@@ -1,6 +1,6 @@
 # API surf — référence
 
-API JSON du backend (`backend/`). Elle couvre tout ce dont l'app a besoin, sauf les photos et l’envoi de notifications push, pas encore pris en charge.
+API JSON du backend (`backend/`). Les photos de session sont prises en charge ; l’envoi de notifications push reste à ajouter.
 
 - [Démarrer](#démarrer)
 - [Conventions](#conventions)
@@ -690,7 +690,7 @@ Le taux de symptômes se calcule sur les sessions où le surfeur a répondu : `s
 | Ma session                           | `GET /sessions/:id`, `PATCH` (Modifier, incident sur l'eau), `GET …/comments`       |
 | Session d'un pote                    | `GET /sessions/:id`, shaka, `GET/POST …/comments`                                   |
 
-**Pas encore pris en charge :** photos de session (stockage à décider), envoi push (APNs/FCM/Expo). La cloche et le centre de notifications internes sont disponibles.
+**Pas encore pris en charge :** envoi push (APNs/FCM/Expo). La cloche et le centre de notifications internes sont disponibles.
 
 ## Version terminal (curl)
 
@@ -830,3 +830,19 @@ Les données de santé ne sont jamais exposées aux outils MCP.
 Les incidents ne sont jamais ajoutés au feed ni aux outils MCP. Leur suppression
 suit celle de la session/du compte. Le stockage utilise `009_incidents.sql`.
 Aucun envoi d’e-mail automatique ni upload d’image : les photos restent reportées.
+
+### Photos de session
+
+- `GET /sessions/:id/photos` : mêmes règles de visibilité que la session. Retourne un tableau de `{id, url, width, height, byte_size}`. `url` est un lien S3 signé valable 5 minutes ; recharger cette route pour le renouveler. Réponse `Cache-Control: no-store`.
+- `POST /sessions/:id/photos` : propriétaire uniquement. JSON `{ "request_key": "identifiant-stable-8-a-80-caracteres", "data": "JPEG-en-base64-sans-prefixe-data-URI" }`. Retourne la photo créée (201), ou la même photo (200) si cette clé et ces octets ont déjà été reçus. Une clé réutilisée avec un autre contenu renvoie 409.
+- `DELETE /sessions/:id/photos/:photoId` : propriétaire uniquement, 204.
+
+Limites : 4 photos par session, source JPEG de 2 Mio maximum, 24 millions de pixels maximum. Le serveur applique l’orientation EXIF, réduit le grand côté à 1 600 pixels sans agrandissement et réencode en JPEG sans EXIF/GPS. Le fichier stocké est limité à 1 Mio. Les formats invalides sont refusés (400), les fichiers trop lourds en 413. Le client prépare déjà des JPEG de 1 Mio maximum avant l’envoi. Le corps HTTP de cette seule route peut atteindre 3 Mio pour le base64 ; les autres routes restent limitées à 64 Kio.
+
+Le reverse proxy devant l’API doit accepter des corps de requête de 3 Mio sur cette route (par exemple `client_max_body_size 3m` sous Nginx).
+
+Stockage privé dans `laut-app/sessions/<session-id>/<identifiant-aléatoire>.jpg`, sans conserver le nom ou l’original. Les variables `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` sont lues uniquement par le backend et transmises par Docker Compose depuis `.env` à la racine. HTTPS utilise les autorités de confiance intégrées au client Rust, y compris dans l’image scratch. Aucun CORS S3 nécessaire : les uploads passent par l’API.
+
+Migration `011_session_photos.sql`, ajoutée à la fin de la liste de `db.rs` : cette liste, et non le préfixe du fichier, détermine la version SQLite. Les suppressions de photos, sessions et comptes alimentent une file de nettoyage S3 persistante, traitée chaque minute et réessayée en cas d’indisponibilité. Les uploads interrompus ont une intention de nettoyage différée de 5 minutes pour éviter les objets orphelins. Les liens déjà délivrés restent utilisables au plus 5 minutes, ou jusqu’à la suppression physique de l’objet.
+
+Cette fonctionnalité concerne les **sessions**. Les photos d’incidents restent à intégrer et ne doivent pas être placées dans les photos publiques d’une session.

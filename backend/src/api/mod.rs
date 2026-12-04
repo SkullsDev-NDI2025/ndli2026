@@ -2,6 +2,7 @@
 
 mod auth;
 mod incidents;
+pub mod photos;
 pub mod mcp;
 mod notifications;
 mod profile;
@@ -67,6 +68,9 @@ pub fn dispatch(c: &mut Connection, req: &Req) -> Res {
         ("POST", ["sessions", id, "incidents"]) => incidents::create(c, uid, id_of(id)?, req),
         ("GET", ["incidents", id]) => incidents::get(c, uid, id_of(id)?),
         ("POST", ["sessions"]) => sessions::create(c, uid, req),
+        ("GET", ["sessions", id, "photos"]) => photos::list(c, uid, id_of(id)?),
+        ("POST", ["sessions", id, "photos"]) => photos::upload(c, uid, id_of(id)?, req),
+        ("DELETE", ["sessions", id, "photos", photo]) => photos::delete(c, uid, id_of(id)?, id_of(photo)?),
         ("GET", ["sessions", id]) => sessions::get(c, uid, id_of(id)?),
         ("PATCH", ["sessions", id]) => sessions::update(c, uid, id_of(id)?, req),
         ("DELETE", ["sessions", id]) => sessions::delete(c, uid, id_of(id)?),

@@ -12,6 +12,7 @@ import { Icon } from '@/components/icon';
 import { SegmentedChoice, WaveRating } from '@/components/review-controls';
 import { Screen } from '@/components/screen';
 import { ShakaButton } from '@/components/session-card';
+import { SessionPhotos } from '@/components/session-photos';
 import { SpotTabBar } from '@/components/tab-bar';
 import { Button, ErrorText, Field, IconButton, Loading, T } from '@/components/ui';
 import { capitalize, clock, compass, CROWD_LABEL, decimal, duration, firstName, initials, joinNames, relativeDay, WAVE_LABEL } from '@/lib/format';
@@ -108,10 +109,7 @@ function SessionContent({ id }: { id: number }) {
             </View>}
           </View>
 
-          <View style={styles.photo} accessibilityLabel="Photo de session">
-            <Icon name="camera" size={26} color={colors.muted} strokeWidth={1.5} />
-            <T v="small" style={{ fontSize: 13 }}>Photo de session</T>
-          </View>
+          <SessionPhotos sessionId={s.id} mine={mine} />
 
           <View style={styles.review}>
             <T v="h2">Avis sur {s.spot.name}</T>
@@ -224,7 +222,6 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3, paddingLeft: 3, paddingRight: 12, borderRadius: 999, backgroundColor: colors.warmSoft },
   personAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.light, alignItems: 'center', justifyContent: 'center' },
   personInitials: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.warmInk },
-  photo: { marginHorizontal: 16, marginTop: 16, height: 200, borderRadius: 22, backgroundColor: colors.paper3, alignItems: 'center', justifyContent: 'center', gap: 8 },
   review: { paddingTop: 24, paddingHorizontal: 20, gap: 10 },
   reviewGrid: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: 12 },
   incident: { marginTop: 24, marginHorizontal: 16, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.light, borderWidth: 1, borderColor: colors.warmSoft },

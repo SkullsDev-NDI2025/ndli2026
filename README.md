@@ -84,7 +84,12 @@ docker compose up --build
 
 ### Configuration
 
-Aucun fichier `.env` n'est nécessaire à la racine : les valeurs par défaut de `docker-compose.yml` suffisent en développement.
+Sans stockage de photos, les valeurs par défaut de `docker-compose.yml` suffisent en développement, sans `.env` à la racine.
+
+Pour les photos de session, ajouter à ce `.env` racine les variables `S3_ENDPOINT`,
+`S3_REGION`, `S3_BUCKET=laut-app`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` et
+`S3_FORCE_PATH_STYLE=true`. Docker Compose les transmet uniquement à l’API ; ce
+fichier est exclu de Git. Voir les [routes et limites des photos](backend/api.md#photos-de-session).
 
 | Service | Variable | Défaut |
 |---|---|---|

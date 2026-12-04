@@ -6,6 +6,8 @@ use rusqlite::{Connection, Result, Transaction, TransactionBehavior};
 
 /// Ajouter une migration = ajouter un fichier à la FIN de cette liste.
 /// Ne jamais modifier une migration déjà déployée.
+/// La version SQLite suit l’ordre de cette liste, pas le préfixe du fichier.
+/// Les deux préfixes historiques 005 restent inchangés pour conserver cet historique.
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_init.sql"),
     include_str!("../migrations/002_maquettes.sql"),
@@ -15,8 +17,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005_notifications.sql"),
     include_str!("../migrations/006_follow_notifications.sql"),
     include_str!("../migrations/008_mcp.sql"),
-    include_str!("../migrations/009_public_profile.sql"),
+    include_str!("../migrations/010_public_profile.sql"),
     include_str!("../migrations/009_incidents.sql"),
+    include_str!("../migrations/011_session_photos.sql"),
 ];
 
 /// Horodatage ISO 8601 UTC, à interpoler dans les requêtes SQL.

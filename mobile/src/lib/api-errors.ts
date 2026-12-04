@@ -7,6 +7,10 @@ export function apiErrorMessage(status: number, detail: unknown): string {
     'invalid email': 'Vérifie ton adresse e-mail.',
     'session not found': 'Cette session n’est plus disponible.',
     'spot not found': 'Ce spot n’est plus disponible. Choisis-en un autre.',
+    'invalid photo': 'Cette photo ne peut pas être utilisée. Choisis une autre image.',
+    'too many photos': 'Tu peux ajouter jusqu’à 4 photos par session.',
+    'photo too large': 'Cette photo reste trop lourde. Choisis une autre image.',
+    'photo storage unavailable': 'Impossible d’envoyer les photos pour le moment. Réessaie dans un instant.',
     'favorite spot required to complete onboarding': 'Choisis ton spot favori avant de continuer.',
   };
   if (messages[code]) return messages[code];
@@ -19,6 +23,7 @@ export function apiErrorMessage(status: number, detail: unknown): string {
   if (status === 404) return 'Ce contenu n’est plus disponible.';
   if (status === 409) return 'Ces informations sont déjà enregistrées. Vérifie-les avant de réessayer.';
   if (status === 429) return 'Patiente un instant avant de réessayer.';
+  if (status === 413) return 'Cette photo est trop lourde. Choisis une autre image.';
   if (status >= 500) return 'Le service est momentanément indisponible. Réessaie dans un instant.';
   if (status === 400 || status === 422) return 'Vérifie les informations saisies puis réessaie.';
   return 'Impossible de terminer cette action. Réessaie dans un instant.';

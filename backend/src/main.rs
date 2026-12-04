@@ -1,6 +1,7 @@
 mod api;
 mod db;
 mod http;
+mod storage;
 
 use std::{env, sync::Arc, thread};
 
@@ -19,6 +20,16 @@ fn main() {
 
     // PID 1 dans un conteneur scratch : sans handler, SIGTERM est ignoré.
     ctrlc::set_handler(|| std::process::exit(0)).expect("signal handler");
+
+    let cleanup_db = db_path.clone();
+    thread::spawn(move || {
+        if let Ok(c) = db::open(&cleanup_db) {
+            loop {
+                api::photos::cleanup(&c);
+                thread::sleep(std::time::Duration::from_secs(60));
+            }
+        }
+    });
 
     let server = Arc::new(tiny_http::Server::http(("0.0.0.0", port)).expect("bind"));
     eprintln!("listening on :{port} ({workers} workers)");

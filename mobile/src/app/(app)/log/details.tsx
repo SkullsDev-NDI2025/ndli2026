@@ -9,7 +9,8 @@ import { useSession } from '@/auth/session';
 import { Icon } from '@/components/icon';
 import { LogHeader } from '@/components/log-header';
 import { Screen } from '@/components/screen';
-import { Button, Card, ErrorText, Field, T } from '@/components/ui';
+import { SessionPhotoPicker } from '@/components/session-photo-picker';
+import { Button, ErrorText, Field, T } from '@/components/ui';
 import { duration, firstName, initials, isoDate, relativeDay } from '@/lib/format';
 import { useLogDraft } from '@/lib/log-draft';
 import { useInputScroll } from '@/lib/use-input-scroll';
@@ -39,6 +40,7 @@ export default function LogDetails() {
   const [friends, setFriends] = useState<User[]>([]);
   const [busy, setBusy] = useState<'save' | 'skip' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const spot = draft.spot!;
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export default function LogDetails() {
     update({ tagged: draft.tagged.includes(id) ? draft.tagged.filter((x) => x !== id) : [...draft.tagged, id] });
 
   const save = async (withDetails: boolean) => {
+    if (busy || preparingPhotos) return;
     setBusy(withDetails ? 'save' : 'skip');
     setError(null);
     try {
@@ -67,14 +70,24 @@ export default function LogDetails() {
         duration_min: draft.minutes,
         ...details,
       };
-      if (draft.sessionId) {
-        await api.updateSession(draft.sessionId, base);
+      let sessionId = draft.sessionId;
+      if (sessionId) {
+        await api.updateSession(sessionId, base);
       } else {
         // Relevé météo du moment (sessions du jour seulement), utile aux stats de l’association.
         const conditions =
           draft.sessionDate === isoDate() ? await getWeather(spot.lat, spot.lon).then(toConditions).catch(() => null) : null;
         const s = await api.createSession({ ...base, conditions });
+        sessionId = s.id;
         update({ sessionId: s.id });
+      }
+      const photos = [...draft.photos];
+      for (let i = 0; i < photos.length; i++) {
+        const photo = photos[i];
+        if (photo.uploadedId) continue;
+        const uploaded = await api.addSessionPhoto(sessionId, photo.key, photo.data);
+        photos[i] = { ...photo, uploadedId: uploaded.id };
+        update({ photos: [...photos] });
       }
       update({ taggedNames: withDetails ? friends.filter((f) => draft.tagged.includes(f.id)).map((f) => firstName(f.display_name)) : [] });
       void refreshMe();
@@ -93,8 +106,8 @@ export default function LogDetails() {
       contentStyle={{ paddingTop: 24, gap: 22 }}
       footer={
         <>
-          <Button label="Valider le log" loading={busy === 'save'} disabled={!!busy} onPress={() => save(true)} />
-          <Button kind="ghost" label="Passer cette étape" loading={busy === 'skip'} disabled={!!busy} onPress={() => save(false)} />
+          <Button label="Valider le log" loading={busy === 'save'} disabled={!!busy || preparingPhotos} onPress={() => save(true)} />
+          <Button kind="ghost" label="Passer cette étape" loading={busy === 'skip'} disabled={!!busy || preparingPhotos} onPress={() => save(false)} />
         </>
       }>
       <View style={{ gap: 6, paddingHorizontal: 4 }}>
@@ -158,26 +171,11 @@ export default function LogDetails() {
         placeholder="Les sets, la session, le café après…"
       />
 
-      <View style={{ gap: 10 }}>
-        <T v="label" style={{ paddingHorizontal: 4 }}>
-          Photos
-        </T>
-        <Card style={styles.photos}>
-          <View style={styles.photoIcon}>
-            <Icon name="camera" size={22} color={colors.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="strong">Ajouter des photos</T>
-            <T v="small">Bientôt disponible</T>
-          </View>
-        </Card>
-        <View style={styles.privacy}>
-          <Icon name="shield" size={15} color={colors.muted} strokeWidth={1.9} />
-          <T v="caption" style={{ fontFamily: fonts.body, flex: 1 }}>
-            La position GPS des photos sera retirée avant l’envoi.
-          </T>
-        </View>
-      </View>
+      <SessionPhotoPicker photos={draft.photos} onChange={(photos) => update({ photos })} disabled={!!busy}
+        onBusyChange={setPreparingPhotos} onRemove={async (photo) => {
+          if (photo.uploadedId && draft.sessionId) await api.deleteSessionPhoto(draft.sessionId, photo.uploadedId);
+          update({ photos: draft.photos.filter((p) => p.key !== photo.key) });
+        }} />
       <ErrorText error={error} />
     </Screen>
   );
@@ -210,14 +208,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photos: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, paddingRight: 16, opacity: 0.6 },
-  photoIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  privacy: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 4 },
 });

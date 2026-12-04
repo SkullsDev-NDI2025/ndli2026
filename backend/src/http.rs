@@ -176,11 +176,15 @@ pub fn read(rq: &mut Request) -> Result<Req, ApiError> {
     let method = rq.method().as_str().to_owned();
 
     let mut body = Vec::new();
+    // JPEG en base64, uniquement pour l’ajout de photos. Les autres routes gardent 64 Ko.
+    let segments: Vec<_> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let is_photo = method == "POST" && matches!(segments.as_slice(), ["sessions", _, "photos"]);
+    let max_body = if is_photo { 3 * 1024 * 1024 } else { MAX_BODY };
     rq.as_reader()
-        .take(MAX_BODY as u64 + 1)
+        .take(max_body as u64 + 1)
         .read_to_end(&mut body)
         .map_err(|_| ApiError::bad("unreadable body"))?;
-    if body.len() > MAX_BODY {
+    if body.len() > max_body {
         return Err(ApiError::new(413, "body too large"));
     }
 
@@ -211,7 +215,7 @@ pub fn serve(conn: &mut Connection, mut rq: Request) {
 
     let mcp = path == "/mcp";
     let private_mcp = path.starts_with("/me/mcp-");
-    let private_incident = path.starts_with("/incidents/") || path.starts_with("/association/");
+    let private_incident = path.starts_with("/incidents/") || path.starts_with("/association/") || path.contains("/photos");
     let r = if mcp {
         match crate::api::mcp::handle_http(conn, &mut rq) {
             Ok(r) => r,

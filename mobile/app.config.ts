@@ -51,6 +51,11 @@ export default (): ExpoConfig => ({
   plugins: [
     "expo-router",
     "expo-secure-store",
+    ["expo-image-picker", {
+      photosPermission: "Choisis les photos à ajouter à ta session de surf.",
+      cameraPermission: false,
+      microphonePermission: false,
+    }],
     "@maplibre/maplibre-react-native",
     ["expo-dev-client", { launchMode: "most-recent" }],
     [
