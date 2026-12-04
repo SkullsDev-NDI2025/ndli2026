@@ -1,4 +1,5 @@
 /** Icônes en trait, reprises telles quelles du canvas (viewBox 24). */
+import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/theme';
@@ -114,8 +115,9 @@ export function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants">
+      {...(Platform.OS === 'web'
+        ? { 'aria-hidden': true, focusable: false }
+        : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const })}>
       {PATHS[name]}
     </Svg>
   );

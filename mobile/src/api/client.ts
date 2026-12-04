@@ -22,10 +22,12 @@ import type {
 
 /**
  * URL de l’API :
- * 1. EXPO_PUBLIC_API_URL si défini (.env.preview / .env.production, ou .env.local pour forcer) ;
- * 2. en dev natif : la machine qui sert Metro, port 8080. Le téléphone y est déjà connecté
+ * 1. sur le web, EXPO_PUBLIC_WEB_API_URL si défini (localhost en développement,
+ *    pour que la page et le cookie de session restent sur le même site) ;
+ * 2. EXPO_PUBLIC_API_URL si défini (.env.preview / .env.production, ou .env.local pour forcer) ;
+ * 3. en dev natif : la machine qui sert Metro, port 8080. Le téléphone y est déjà connecté
  *    (Wi-Fi ou câble), donc aucune IP à configurer, même quand le réseau change ;
- * 3. sinon localhost (web, simulateur).
+ * 4. sinon localhost (web, simulateur).
  */
 function devServerApiUrl() {
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
@@ -33,6 +35,7 @@ function devServerApiUrl() {
 }
 
 export const API_URL =
+  (Platform.OS === 'web' ? process.env.EXPO_PUBLIC_WEB_API_URL : undefined) ??
   process.env.EXPO_PUBLIC_API_URL ??
   (__DEV__ && Platform.OS !== 'web' ? devServerApiUrl() : undefined) ??
   'http://localhost:8080';

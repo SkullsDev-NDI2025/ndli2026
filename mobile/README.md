@@ -29,6 +29,14 @@ Le téléphone ne voit pas `localhost`. Copier `.env.example` en `.env` et y met
 EXPO_PUBLIC_API_URL=http://192.168.1.20:8080
 ```
 
+Sur le web en développement, `EXPO_PUBLIC_WEB_API_URL=http://localhost:8080`
+est défini dans `.env.development` et prend la priorité sur cette IP.
+Ouvrir le frontend sur `http://localhost:8081` : page et API doivent utiliser
+le même hôte pour le cookie de session `HttpOnly; SameSite=Lax`.
+Pour un autre environnement web, surcharger `EXPO_PUBLIC_WEB_API_URL` dans
+`.env.local` et autoriser l’origine exacte de la page dans `CORS_ORIGINS` côté API.
+Redémarrer Metro après un changement de variables d’environnement.
+
 ## Vérifier
 
 ```sh
