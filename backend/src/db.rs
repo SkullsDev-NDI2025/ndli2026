@@ -15,6 +15,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005_notifications.sql"),
     include_str!("../migrations/006_follow_notifications.sql"),
     include_str!("../migrations/008_mcp.sql"),
+    include_str!("../migrations/009_public_profile.sql"),
 ];
 
 /// Horodatage ISO 8601 UTC, à interpoler dans les requêtes SQL.

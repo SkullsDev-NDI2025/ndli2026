@@ -159,6 +159,8 @@ fn follow_migration_preserves_existing_notifications_and_read_state() {
         c.execute_batch(migration).unwrap();
     }
     c.pragma_update(None, "user_version", 6).unwrap();
+    // Le code actuel lit cette colonne (migration 009) : retirée avant db::migrate.
+    c.execute("ALTER TABLE users ADD COLUMN public_profile_at TEXT", []).unwrap();
     c.execute("INSERT INTO users(id,email,password_hash,display_name) VALUES(1,'one@example.test','test','One'),(2,'two@example.test','test','Two')", []).unwrap();
     let spot: i64 = c.query_row("SELECT min(id) FROM spots", [], |r| r.get(0)).unwrap();
     c.execute("INSERT INTO surf_sessions(id,user_id,spot_id,session_date,duration_min,visibility) VALUES (1,1,?1,date('now'),60,'public')", [spot]).unwrap();
@@ -169,6 +171,7 @@ fn follow_migration_preserves_existing_notifications_and_read_state() {
     let comment_id = comment(&mut c, 2);
     let previous_max: i64 = c.query_row("SELECT max(id) FROM notifications", [], |r| r.get(0)).unwrap();
     reactions::delete(&mut c, 2, comment_id).unwrap();
+    c.execute("ALTER TABLE users DROP COLUMN public_profile_at", []).unwrap();
     db::migrate(&mut c).unwrap();
     assert_eq!(list(&mut c, 1)["items"][0]["read_at"], read_at);
     social::follow(&mut c, 2, 1).unwrap();
